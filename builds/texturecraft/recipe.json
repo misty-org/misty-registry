@@ -1,0 +1,9 @@
+{
+  "id": "texturecraft",
+  "name": "TextureCraft",
+  "upstream": "storytold/texturecraft",
+  "ref": "v0.6.1",
+  "commit": "34a196190fe2daa2f43017a0f32b254cca4836f2",
+  "version": "0.6.1-misty.1",
+  "license": "MIT OR Apache-2.0"
+}

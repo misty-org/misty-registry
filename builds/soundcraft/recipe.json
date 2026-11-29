@@ -1,0 +1,8 @@
+{
+  "id": "soundcraft",
+  "name": "SoundCraft",
+  "upstream": "storytold/soundcraft",
+  "commit": "7a563aca6e20a509969740186acd130082539599",
+  "version": "0.20.1+7a563ac",
+  "license": "Apache-2.0"
+}

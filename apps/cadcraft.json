@@ -8,6 +8,7 @@
   "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.cadcraft.png",
   "manifest": {
     "name": "CADCraft",
+    "brief": "CADCraft draws 2D CAD drawings like AutoCAD: lines, rectangles, circles, text and dimensions on layers. The menu bar is along the top, tool sets on the left, the Layers and Properties palettes on the right and the command line along the bottom. It opens DXF and DWG files and saves DXF; a save writes the file back into the Space.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the drawing (its layers, extents and entities, a text's words in its geometry) and inspect_ui reads the app's state. It may start with no drawing open: run new first. Common commands: rectang {p1: [x, y], dimensions: [length, width]} or {p1, p2}, line {points: [[x, y], ...]}, circle {center, radius}, text {at: [x, y], text, height} (pass a height such as 5, as the default is tiny), qsave to save. Read the drawing after a change to check it.",
     "logo": "logo.png",
     "entry": "index.html",
     "opens": [],

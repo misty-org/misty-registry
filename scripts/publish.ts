@@ -10,7 +10,9 @@ const kid = process.env.REGISTRY_KEY_ID || "misty-registry";
 const root = new URL("../", import.meta.url);
 
 const publishedAt = new Date().toISOString();
-const body = write(built(), { published_at: publishedAt });
+const document = built({ includeUntried: process.argv.includes("--include-untried") });
+for (const { id, reason } of document.leftOut) console.log(`${id}: left out of the index, ${reason}`);
+const body = write(document, { published_at: publishedAt });
 const signature = sign(null, Buffer.from(body), createPrivateKey(pem)).toString("base64url");
 
 const site = new URL("site/", root);

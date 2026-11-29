@@ -8,6 +8,7 @@
   "icon": "extensions/chromium/icon128.png",
   "manifest": {
     "name": "PDF.js",
+    "brief": "PDF.js is Mozilla's PDF viewer: the open PDF's pages in the middle, page thumbnails and the outline in the sidebar, and find, zoom, page number and markup tools (highlight, text, ink) in the toolbar along the top. It opens PDFs from the Space; markup a person adds is saved back into the file.\n\nread_info says which PDF is open, its title, how many pages it has, the page in view, whether it has unsaved markup and which page others with it open are on. read_text reads the text of a run of pages (up to 20 at once), find gives the pages a phrase is on with the line around it, and go_to_page shows a page. To answer a question about a PDF, find or read its text rather than guessing from the title.",
     "logo": "logo.png",
     "entry": "web/viewer.html",
     "opens": ["application/pdf", ".pdf"],

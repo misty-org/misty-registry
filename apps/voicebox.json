@@ -7,6 +7,7 @@
   "icon": "tauri/src-tauri/icons/128x128@2x.png",
   "manifest": {
     "name": "Voicebox",
+    "brief": "Voicebox makes speech on this computer: it speaks text in a voice, preset, designed or cloned from a recording, and keeps every piece of speech it made in its history. Its voices are listed on the left, the text to speak and the Generate button are in the middle, and the history is beside them. Speech made through it is saved as a .wav file in the Space.\n\nlist_voices gives each voice's id, name, language and kind. make_speech speaks a text in a voice (its name or id, the first voice when left out), optionally in a language, and saves the audio into the Space, returning the file and how many seconds it lasts. recent_speech lists the latest speech from Voicebox's history, newest first, with its text, voice, status and length, to check what was made. Making a new voice is done in Voicebox's own window.",
     "logo": "logo.png",
     "entry": "index.html",
     "opens": [],
@@ -14,8 +15,10 @@
     "inline_scripts": false,
     "shim": true,
     "network": [],
-    "permissions": [],
-    "server": true
+    "permissions": ["files"],
+    "server": true,
+    "mcp": "adapter",
+    "adapter": "misty/adapter.js"
   },
   "server_program": {
     "program": "voicebox-server",

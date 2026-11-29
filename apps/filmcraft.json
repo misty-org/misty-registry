@@ -1,13 +1,13 @@
 {
   "id": "filmcraft",
+  "build": true,
   "name": "FilmCraft",
   "description": "Open-source video editor",
   "maker": "storytold",
-  "upstream": "storytold/filmcraft",
-  "web_asset": "filmcraft-web-{version}.zip",
   "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.filmcraft.png",
   "manifest": {
     "name": "FilmCraft",
+    "brief": "FilmCraft edits video like Premiere: a project's bins of media, sequences on a multi-track timeline, titles, captions, color and audio mixing. Bins are top left, the Source and Program monitors above the timeline, and workspaces (Editing, Color, Effects, Audio, Captions, Graphics) along the top. It saves .fcproj projects, imports video, audio and images and exports H.264, HEVC, ProRes, image sequences, audio and captions.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the project (its bins and items) and the active sequence (its tracks and their clips by name, with where each starts and how long it runs) and inspect_ui reads the app's state (the active sequence, playhead and selection). Common commands: file.newSequence {name, width?, height?, fps?}, graphics.newText {text, seconds?, track?, time?} (needs an open sequence; the clip is named after its text), captions.add, file.save, file.exportMedia {path, preset?}. Read the document after a change to check it.",
     "logo": "logo.png",
     "entry": "index.html",
     "opens": [
@@ -29,5 +29,5 @@
       "to": "app/snippets"
     }
   ],
-  "strip_top": true
+  "strip_top": false
 }

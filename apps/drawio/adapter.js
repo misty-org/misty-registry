@@ -1,3 +1,8 @@
+import { agentOfCall, connect, joinAsAgent, openDocument } from "@misty/sdk";
+import { peersOf } from "@misty/sdk/store";
+
+var MistySDK = { agentOfCall: agentOfCall, connect: connect, joinAsAgent: joinAsAgent, openDocument: openDocument, peersOf: peersOf };
+
 (function () {
   "use strict";
 
@@ -1006,9 +1011,7 @@
       if (!states.has(clientId)) dropOther(clientId);
     });
     var known = new Map();
-    if (window.MistySDK && typeof window.MistySDK.peersOf === "function") {
-      window.MistySDK.peersOf(room).forEach(function (peer) { known.set(peer.clientId, peer); });
-    }
+    MistySDK.peersOf(room).forEach(function (peer) { known.set(peer.clientId, peer); });
     states.forEach(function (state, clientId) {
       if (clientId === doc.clientID) return;
       var who = known.get(clientId) || room.identity(clientId);
@@ -1129,13 +1132,7 @@
   }
 
   function sdk() {
-    return new Promise(function (resolve) {
-      var check = function () {
-        resolve(window.MistySDK && typeof window.MistySDK.connect === "function" ? window.MistySDK : null);
-      };
-      if (window.MistySDK || document.readyState !== "loading") check();
-      else document.addEventListener("DOMContentLoaded", check, { once: true });
-    });
+    return Promise.resolve(MistySDK);
   }
 
   function start() {
@@ -1271,7 +1268,7 @@
     var model = graph.model;
     if (typeof input.xml === "string" && input.xml.trim()) {
       var parsed = editorUi.stringToCells(input.xml);
-      if (!parsed.length) throw new Error("That XML has no draw.io cells in it.");
+      if (!parsed.length) throw new Error("That XML has no draw.io cells in it. Give mxCell elements, as read_diagram's xml shows them, or use cells instead.");
       var origin = insertPoint(graph);
       var bounds = graph.getBoundingBoxFromGeometry(parsed, true);
       var dx = typeof input.x === "number" ? input.x : origin.x;
@@ -1281,7 +1278,7 @@
       return { added: imported.map(function (cell) { return String(cell.id); }) };
     }
     var items = Array.isArray(input.cells) ? input.cells : [];
-    if (!items.length) throw new Error("Give the cells to add, or draw.io XML.");
+    if (!items.length) throw new Error("Give the cells to add as cells, or draw.io XML as xml.");
     var made = new Map();
     var added = [];
     var start = insertPoint(graph);
@@ -1321,8 +1318,8 @@
         var style = typeof item.style === "string" ? item.style : EDGE_STYLE;
         var source = lookup(item.source);
         var target = lookup(item.target);
-        if (!source) throw new Error("There's no cell " + (item.source || "given") + " to start the connector from.");
-        if (!target) throw new Error("There's no cell " + (item.target || "given") + " to end the connector at.");
+        if (!source) throw new Error("There's no cell " + (item.source || "given") + " to start the connector from. Give the id of a cell on the page or of a shape in this call.");
+        if (!target) throw new Error("There's no cell " + (item.target || "given") + " to end the connector at. Give the id of a cell on the page or of a shape in this call.");
         var edge = graph.insertEdge(
           lookup(item.parent) || graph.getDefaultParent(),
           typeof item.id === "string" && item.id && !model.getCell(item.id) ? item.id : null,
@@ -1349,7 +1346,7 @@
     var graph = editorUi.editor.graph;
     var model = graph.model;
     var changes = Array.isArray(input.changes) ? input.changes : [];
-    if (!changes.length) throw new Error("Give the changes to make, each with the id of its cell.");
+    if (!changes.length) throw new Error("Give the changes to make, each with the id of its cell from read_diagram.");
     var changed = [];
     var missing = [];
     model.beginUpdate();
@@ -1381,7 +1378,7 @@
         if (change.target !== undefined) model.setTerminal(cell, change.target ? model.getCell(change.target) : null, false);
         if (typeof change.parent === "string") {
           var parent = model.getCell(change.parent);
-          if (!parent) throw new Error("There's no cell " + change.parent + " to move " + change.id + " into.");
+          if (!parent) throw new Error("There's no cell " + change.parent + " to move " + change.id + " into. Read the diagram for its groups and layers.");
           model.add(parent, cell);
         }
         changed.push(String(cell.id));
@@ -1405,7 +1402,7 @@
       if (cell && cell !== model.getRoot()) found.push(cell);
       else missing.push(id);
     });
-    if (!found.length) throw new Error("None of those cells are on this page.");
+    if (!found.length) throw new Error("None of those cells are on this page. Read the diagram for their ids, or give the page they are on.");
     var removed = graph.removeCells(found, input.include_edges !== false) || found;
     var result = { deleted: removed.map(function (cell) { return String(cell.id); }) };
     if (missing.length) result.missing = missing;
@@ -1416,7 +1413,7 @@
     var editorUi = needEditor();
     goTo(input.page);
     var text = typeof input.mermaid === "string" ? input.mermaid.trim() : "";
-    if (!text) throw new Error("Give the diagram in Mermaid.");
+    if (!text) throw new Error("Give the diagram in Mermaid, as mermaid.");
     var EditorUi = window.EditorUi;
     var ready = EditorUi.isMermaidSupported()
       ? Promise.resolve()
@@ -1447,7 +1444,7 @@
       .then(function (xml) {
         var graph = editorUi.editor.graph;
         var parsed = editorUi.stringToCells(xml);
-        if (!parsed.length) throw new Error("That Mermaid made no shapes.");
+        if (!parsed.length) throw new Error("That Mermaid made no shapes. Check it starts with its kind, such as flowchart TD.");
         var origin = insertPoint(graph);
         var x = typeof input.x === "number" ? input.x : origin.x;
         var y = typeof input.y === "number" ? input.y : origin.y;
@@ -1504,7 +1501,7 @@
       var requested = typeof input.name === "string" && input.name.trim() ? input.name.trim() : baseName();
       var name = requested.toLowerCase().endsWith(result.extension) ? requested : requested + result.extension;
       if (!misty) {
-        if (format === "png") throw new Error("This copy of draw.io isn't in a Space, so the picture can't be saved.");
+        if (format === "png") throw new Error("This copy of draw.io isn't in a Space, so the picture can't be saved. Export as svg or drawio instead.");
         return { name: name, content: new TextDecoder().decode(result.bytes) };
       }
       var options = { name: name, mime: result.mime, data: result.bytes };
@@ -1528,7 +1525,47 @@
         },
         additionalProperties: false,
       },
+      outputSchema: {
+        type: "object",
+        properties: {
+          file: { type: ["string", "null"], description: "The Space file's name." },
+          pages: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { id: { type: "string" }, name: { type: "string" }, current: { type: "boolean" } },
+              required: ["id", "name", "current"],
+            },
+          },
+          page: { type: "string", description: "The id of the page read." },
+          cells: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                id: { type: "string" },
+                kind: { type: "string", enum: ["layer", "vertex", "group", "edge", "cell"] },
+                label: { type: "string" },
+                style: { type: "string" },
+                parent: { type: "string" },
+                x: { type: "number" },
+                y: { type: "number" },
+                width: { type: "number" },
+                height: { type: "number" },
+                source: { type: "string" },
+                target: { type: "string" },
+              },
+              required: ["id", "kind"],
+            },
+          },
+          selection: { type: "array", items: { type: "string" }, description: "The ids the person has selected, on the current page." },
+          xml: { type: "string", description: "The page's draw.io XML, with xml: true." },
+        },
+        required: ["file", "pages", "page", "cells"],
+        additionalProperties: false,
+      },
       annotations: { readOnlyHint: true },
+      phrase: "Read the diagram",
     },
     {
       name: "add_cells",
@@ -1543,19 +1580,20 @@
               type: "object",
               properties: {
                 id: { type: "string", description: "An id to give it, so edges in this call can refer to it." },
-                type: { type: "string", enum: ["vertex", "edge"] },
-                label: { type: "string" },
+                type: { type: "string", enum: ["vertex", "edge"], description: "A shape or a connector; a connector when it has a source or target." },
+                label: { type: "string", description: "Its text." },
                 style: { type: "string", description: "A draw.io style string." },
-                x: { type: "number" },
-                y: { type: "number" },
-                width: { type: "number" },
-                height: { type: "number" },
+                x: { type: "number", description: "Its left edge." },
+                y: { type: "number", description: "Its top edge." },
+                width: { type: "number", description: "Its width; 120 when left out." },
+                height: { type: "number", description: "Its height; 60 when left out." },
                 parent: { type: "string", description: "A group or layer to put it in." },
                 source: { type: "string", description: "For an edge: the cell it starts at." },
                 target: { type: "string", description: "For an edge: the cell it ends at." },
               },
               additionalProperties: false,
             },
+            description: "The shapes and connectors to add.",
           },
           xml: { type: "string", description: "draw.io XML of cells to insert instead of cells." },
           x: { type: "number", description: "With xml: where its top left corner goes." },
@@ -1564,7 +1602,17 @@
         },
         additionalProperties: false,
       },
-      annotations: { readOnlyHint: false },
+      outputSchema: {
+        type: "object",
+        properties: {
+          added: { type: "array", items: { type: "string" }, description: "The ids of the cells added." },
+          ids: { type: "object", additionalProperties: { type: "string" }, description: "Each id asked for in cells, with the id it was given." },
+        },
+        required: ["added"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      phrase: "Added shapes to the diagram",
     },
     {
       name: "change_cells",
@@ -1578,28 +1626,39 @@
             items: {
               type: "object",
               properties: {
-                id: { type: "string" },
-                label: { type: "string" },
-                style: { type: "string" },
-                set_style: { type: "object", additionalProperties: { type: ["string", "number", "null"] } },
-                x: { type: "number" },
-                y: { type: "number" },
-                width: { type: "number" },
-                height: { type: "number" },
-                source: { type: ["string", "null"] },
-                target: { type: ["string", "null"] },
-                parent: { type: "string" },
+                id: { type: "string", description: "The cell's id, from read_diagram." },
+                label: { type: "string", description: "Its new text." },
+                style: { type: "string", description: "A whole new draw.io style string." },
+                set_style: { type: "object", additionalProperties: { type: ["string", "number", "null"] }, description: "Single style keys to set; null removes one." },
+                x: { type: "number", description: "Its new left edge." },
+                y: { type: "number", description: "Its new top edge." },
+                width: { type: "number", description: "Its new width." },
+                height: { type: "number", description: "Its new height." },
+                source: { type: ["string", "null"], description: "For an edge: the cell it now starts at, or null for none." },
+                target: { type: ["string", "null"], description: "For an edge: the cell it now ends at, or null for none." },
+                parent: { type: "string", description: "The group or layer to move it into." },
               },
               required: ["id"],
               additionalProperties: false,
             },
+            description: "The changes, one per cell.",
           },
           page: { type: "string", description: "A page's id or name; the current page when left out." },
         },
         required: ["changes"],
         additionalProperties: false,
       },
-      annotations: { readOnlyHint: false },
+      outputSchema: {
+        type: "object",
+        properties: {
+          changed: { type: "array", items: { type: "string" }, description: "The ids of the cells changed." },
+          missing: { type: "array", items: { type: "string" }, description: "Ids given that aren't on the page." },
+        },
+        required: ["changed"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      phrase: "Changed the diagram",
     },
     {
       name: "delete_cells",
@@ -1608,14 +1667,24 @@
       inputSchema: {
         type: "object",
         properties: {
-          ids: { type: "array", items: { type: "string" } },
-          include_edges: { type: "boolean" },
+          ids: { type: "array", items: { type: "string" }, description: "The ids of the cells to delete, from read_diagram." },
+          include_edges: { type: "boolean", description: "Whether connectors attached to a deleted shape go with it; true when left out." },
           page: { type: "string", description: "A page's id or name; the current page when left out." },
         },
         required: ["ids"],
         additionalProperties: false,
       },
-      annotations: { readOnlyHint: false, destructiveHint: true },
+      outputSchema: {
+        type: "object",
+        properties: {
+          deleted: { type: "array", items: { type: "string" }, description: "The ids of the cells deleted." },
+          missing: { type: "array", items: { description: "An id given that isn't on the page." } },
+        },
+        required: ["deleted"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+      phrase: "Deleted cells from the diagram",
     },
     {
       name: "add_mermaid",
@@ -1626,19 +1695,33 @@
         properties: {
           mermaid: { type: "string", description: "The diagram in Mermaid." },
           x: { type: "number", description: "Where its top left corner goes; where there's room when left out." },
-          y: { type: "number" },
+          y: { type: "number", description: "Where its top edge goes; where there's room when left out." },
           page: { type: "string", description: "A page's id or name; the current page when left out." },
         },
         required: ["mermaid"],
         additionalProperties: false,
       },
-      annotations: { readOnlyHint: false },
+      outputSchema: {
+        type: "object",
+        properties: { added: { type: "array", items: { type: "string" }, description: "The ids of the cells added." } },
+        required: ["added"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      phrase: "Added a Mermaid diagram",
     },
     {
       name: "undo_my_change",
       description: "Take back your own last change to the diagram, leaving everyone else's as they are.",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
-      annotations: { readOnlyHint: false },
+      outputSchema: {
+        type: "object",
+        properties: { undone: { type: "boolean", description: "Whether there was a change of yours to take back." } },
+        required: ["undone"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      phrase: "Undid its last change",
     },
     {
       name: "export",
@@ -1647,18 +1730,33 @@
       inputSchema: {
         type: "object",
         properties: {
-          format: { type: "string", enum: ["svg", "png", "drawio"] },
+          format: { type: "string", enum: ["svg", "png", "drawio"], description: "The file's kind; svg when left out." },
           name: { type: "string", description: "The file's name; the diagram's own name when left out." },
           page: { type: "string", description: "A page's id or name; the current page when left out." },
         },
         additionalProperties: false,
       },
-      annotations: { readOnlyHint: false },
+      outputSchema: {
+        type: "object",
+        description: "The saved file, or when draw.io isn't in a Space the file's name and its text.",
+        properties: {
+          file: {
+            type: "object",
+            properties: { id: { type: "string" }, name: { type: "string" } },
+            required: ["id", "name"],
+          },
+          name: { type: "string" },
+          content: { type: "string" },
+        },
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      phrase: "Exported the diagram",
     },
   ];
 
   function agentFor(context) {
-    var sdk = window.MistySDK;
+    var sdk = MistySDK;
     if (!bound || !room || !sdk || typeof sdk.agentOfCall !== "function") return null;
     var agent = sdk.agentOfCall(context);
     if (!agent) return null;
@@ -1714,12 +1812,12 @@
         case "add_mermaid":
           return addMermaid(input, agent);
         case "undo_my_change":
-          if (!agent) throw new Error("Only a live diagram keeps each agent's own changes to undo.");
+          if (!agent) throw new Error("Only a live diagram keeps each agent's own changes to undo. Put it back with change_cells, add_cells or delete_cells instead.");
           return Promise.resolve({ undone: agent.undo() });
         case "export":
           return exportDiagram(input);
         default:
-          throw new Error("draw.io has no tool called " + name + ".");
+          throw new Error("draw.io has no tool called " + name + ". Its tools are read_diagram, add_cells, change_cells, delete_cells, add_mermaid, undo_my_change and export.");
       }
     } catch (error) {
       return Promise.reject(error);
@@ -1734,7 +1832,9 @@
         title: tool.title,
         description: tool.description,
         inputSchema: tool.inputSchema,
+        outputSchema: tool.outputSchema,
         annotations: tool.annotations,
+        phrase: tool.phrase,
         execute: function (input, options) { return call(tool.name, input, options || {}); },
       }).catch(function () {});
     });

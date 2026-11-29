@@ -1,0 +1,261 @@
+diff --git a/apps/pdfcraft-web/src/api.rs b/apps/pdfcraft-web/src/api.rs
+index 3f1d265..0589e45 100644
+--- a/apps/pdfcraft-web/src/api.rs
++++ b/apps/pdfcraft-web/src/api.rs
+@@ -1,16 +1,17 @@
++// Changed by Misty: window.pdfcraft on every page load with the shared Craft method names, so agents can use PdfCraft in a Misty tab.
+ //! `window.pdfcraft`: the page command API (`craft-web-api`, storytold/craft-libs#413) over the app's
+-//! UI control channel (`pdfcraft_ui_egui::control`), opt-in with `?control`.
++//! UI control channel (`pdfcraft_ui_egui::control`).
+ //!
+ //! The crate owns the JavaScript side (`request`, `execute`, `commands`, `docInspect`, `uiInspect`,
+-//! `screenshot`, as promises with a timeout). This module is PdfCraft's part: a [`Request`] that
+-//! sends each call through the app's [`ControlClient`] and waits for the reply, and the table that
+-//! names PdfCraft's methods: its control channel drives the UI, so `commands` is `ui.commands`,
+-//! `execute` runs a registry command with `ui.command`, `docInspect` is `ui.state` and `uiInspect`
+-//! is `ui.inspect`.
++//! `screenshot`, as promises with a timeout) with the method names every Craft web build shares. This
++//! module is PdfCraft's part: a [`Request`] that sends each call through the app's [`ControlClient`]
++//! and waits for the reply, under PdfCraft's own names: `engine.commands` is `ui.commands`,
++//! `engine.execute` runs a registry command with `ui.command` (its params included) or one of the
++//! channel's own methods (`ui.click`, `ui.type`, `ui.key`, …) with its params, `document.inspect` is
++//! `document.inspect` and `ui.inspect` is `ui.state`. The commands list names those methods too.
+ //!
+-//! The channel keeps the accessibility tree of every frame, so it is off unless the page asks for it
+-//! (`?control`), as FigCraft's is. PdfCraft's control requests cannot be withdrawn, so a call the page
+-//! gave up on may still run (or be rejected) when the app reaches it, as it does for a desktop client that timed out.
++//! PdfCraft's control requests cannot be withdrawn, so a call the page gave up on may still run (or be
++//! rejected) when the app reaches it, as it does for a desktop client that timed out.
+ 
+ use serde_json::{Value, json};
+ 
+@@ -32,6 +33,42 @@ fn command_params(params: Value) -> Value {
+     }
+ }
+ 
++const CHANNEL: &[(&str, &str, &str)] = &[
++    ("ui.click", "Click a widget or a point", "id or label: a widget from ui.inspect; or x and y in points (ui.state's pages_on_screen); button?: primary, secondary or middle"),
++    ("ui.type", "Type text", "text: typed into the focused widget"),
++    ("ui.key", "Press a key", "key: an egui key name (Enter, Escape, Tab, ArrowDown, A, F5…); modifiers?: a list of command, shift, alt, ctrl"),
++    ("ui.drag", "Drag on the page", "from: [x, y]; to: [x, y], in points; steps?; modifiers?; button?"),
++    ("ui.move", "Move the pointer", "x and y in points"),
++    ("ui.focus", "Focus a widget", "id or label: a widget from ui.inspect"),
++    ("ui.set", "Set a view option", "key and value: page, zoom, mode, theme, select (pages such as 1,3-5)…"),
++    ("ui.inspect", "Find widgets on screen", "query?: text in a label or value; role?; focused?; limit? (500 when left out)"),
++];
++
++fn control_method(method: String, params: Value) -> (String, Value) {
++    match method.as_str() {
++        "engine.commands" => ("ui.commands".to_string(), params),
++        "engine.execute" => {
++            let command = params.get("command").and_then(Value::as_str).unwrap_or_default().to_string();
++            let args = params.get("params").filter(|p| p.is_object()).cloned().unwrap_or_else(|| json!({}));
++            if CHANNEL.iter().any(|(id, ..)| *id == command) {
++                (command, args)
++            } else {
++                ("ui.command".to_string(), json!({"id": command, "params": args}))
++            }
++        }
++        "ui.command" => (method, command_params(params)),
++        "ui.inspect" => ("ui.state".to_string(), json!({})),
++        _ => (method, params),
++    }
++}
++
++fn with_channel(mut reply: Value) -> Value {
++    if let Some(list) = reply.pointer_mut("/result/commands").and_then(Value::as_array_mut) {
++        list.extend(CHANNEL.iter().map(|(id, label, params)| json!({"id": id, "label": label, "enabled": true, "params": params})));
++    }
++    reply
++}
++
+ #[cfg(target_arch = "wasm32")]
+ pub use web::install;
+ 
+@@ -46,7 +83,7 @@ mod web {
+     use serde_json::{Value, json};
+     use wasm_bindgen_futures::JsFuture;
+ 
+-    use super::{command_params, reply_object};
++    use super::{control_method, reply_object, with_channel};
+ 
+     /// The app id in `window.<app>`.
+     const APP: &str = "pdfcraft";
+@@ -54,25 +91,19 @@ mod web {
+     /// How often a waiting call looks for the app's reply, in milliseconds (about a frame).
+     const POLL_MS: i32 = 16;
+ 
+-    /// PdfCraft's control methods behind each function.
+-    fn methods() -> Methods {
+-        Methods {
+-            commands: Some("ui.commands"),
+-            execute: Some("ui.command"),
+-            doc_inspect: Some("ui.state"),
+-            ui_inspect: Some("ui.inspect"),
+-            screenshot: Some("ui.screenshot"),
+-        }
+-    }
+-
+     /// Put `window.pdfcraft` on the page, sending its calls through `client`. An existing
+     /// `window.pdfcraft` keeps the functions it already has.
+     pub fn install(client: ControlClient) {
+         let request: Request = Rc::new(move |method, params| {
+-            let params = if method == "ui.command" { command_params(params) } else { params };
+-            Box::pin(wait(client.send(&method, params)))
++            let listing = method == "engine.commands";
++            let (method, params) = control_method(method, params);
++            let reply = client.send(&method, params);
++            Box::pin(async move {
++                let reply = wait(reply).await;
++                if listing { with_channel(reply) } else { reply }
++            })
+         });
+-        if let Err(e) = Rc::new(PageApi::new(APP, methods(), request)).install() {
++        if let Err(e) = Rc::new(PageApi::new(APP, Methods::default(), request)).install() {
+             eframe::web_sys::console::warn_1(&format!("PdfCraft: couldn't install window.{APP}: {e:?}").into());
+         }
+     }
+diff --git a/apps/pdfcraft-web/src/main.rs b/apps/pdfcraft-web/src/main.rs
+index a168b27..8561703 100644
+--- a/apps/pdfcraft-web/src/main.rs
++++ b/apps/pdfcraft-web/src/main.rs
+@@ -1,3 +1,4 @@
++// Changed by Misty: window.pdfcraft on every page load with the shared Craft method names, so agents can use PdfCraft in a Misty tab.
+ //! PdfCraft in the browser. Build: `cd apps/pdfcraft-web && trunk build --release`
+ //! (trunk generates the JS loader; no handwritten JS — plan/execution-plan.md §1).
+ 
+@@ -71,11 +72,8 @@ fn main() {
+                             &"PdfCraft: ?host=parent needs a framing page on the same origin; saves download instead".into(),
+                         );
+                     }
+-                    // `?control`: `window.pdfcraft`, the page's command API (`api`). Opt-in: the control
+-                    // channel keeps the accessibility tree of every frame.
+-                    if query_param("control").is_some() {
+-                        api::install(app.attach_control(&cc.egui_ctx));
+-                    }
++                    // `window.pdfcraft`, the page's command API (`api`).
++                    api::install(app.attach_control(&cc.egui_ctx));
+                     Ok(Box::new(app))
+                 }),
+             )
+diff --git a/crates/ui-egui/src/control.rs b/crates/ui-egui/src/control.rs
+index 59fb97d..4748753 100644
+--- a/crates/ui-egui/src/control.rs
++++ b/crates/ui-egui/src/control.rs
+@@ -1,3 +1,4 @@
++// Changed by Misty: window.pdfcraft on every page load with the shared Craft method names, so agents can use PdfCraft in a Misty tab.
+ //! The UI control channel (M3.9): lets an agent see and drive the running app.
+ //!
+ //! **Opt-in only.** Nothing here runs unless the app is started with `--control <file>` (or a
+@@ -51,6 +52,8 @@
+ //!   (`"focused": true`) instead of adding a tab; native opens report `pending: true` until
+ //!   they complete and are listed in `ui.state.pending_opens`; only a failed open replies `Err`.
+ //! - `ui.screenshot {region?}`: PNG of the window (base64), optionally cropped to a rect.
++//! - `document.inspect {doc?, text?}`: the active (or `doc`) document's pages, comments, form
++//!   fields and bookmarks, and with `text` where it appears in them.
+ 
+ use std::collections::{HashMap, VecDeque};
+ use std::sync::mpsc::{Receiver, Sender, channel};
+@@ -233,6 +236,9 @@ pub fn attach(ctx: &egui::Context) -> (Control, ControlClient) {
+ pub(crate) trait Host {
+     /// Return the UI-state snapshot reported by `ui.state`.
+     fn state(&self) -> Value;
++    fn document(&self, _params: &Value) -> Reply {
++        Err("document.inspect: there is no document here".into())
++    }
+     /// Run one registered command by id and return its reply.
+     fn command(&mut self, id: &str) -> Reply;
+     /// Apply or reset the side panel layout from a control request.
+diff --git a/crates/ui-egui/src/control/host.rs b/crates/ui-egui/src/control/host.rs
+index 1cdfa22..6017ae1 100644
+--- a/crates/ui-egui/src/control/host.rs
++++ b/crates/ui-egui/src/control/host.rs
+@@ -1,5 +1,10 @@
++// Changed by Misty: window.pdfcraft on every page load with the shared Craft method names, so agents can use PdfCraft in a Misty tab.
+ use super::{Host, Reply, Value, json};
+ 
++fn bookmarks(items: &[pdfcraft_render::OutlineItem]) -> Vec<Value> {
++    items.iter().map(|b| json!({ "title": b.title, "page": b.page.map(|p| p + 1), "children": bookmarks(&b.children) })).collect()
++}
++
+ impl Host for crate::PdfCraftApp {
+     /// Cancel any in-progress pointer gesture in every open view.
+     fn cancel_pointer_gestures(&mut self) {
+@@ -166,6 +171,51 @@ impl Host for crate::PdfCraftApp {
+         })
+     }
+ 
++    fn document(&self, params: &Value) -> Reply {
++        let view = match params.get("doc").and_then(Value::as_u64) {
++            Some(doc) => self
++                .views
++                .iter()
++                .find(|v| v.id.0 == doc)
++                .ok_or_else(|| format!("document.inspect: no open document {doc} (see ui.state's documents)"))?,
++            None => self.active.and_then(|i| self.views.get(i)).ok_or("document.inspect: no document is open")?,
++        };
++        let d = self.session.get(view.id).ok_or("document.inspect: the document is still opening")?;
++        let comments: Vec<&pdfcraft_render::Annotation> = d.info.annotations.iter().filter(|a| a.subtype != "Popup").collect();
++        let mut out = json!({
++            "doc": view.id.0,
++            "name": d.name,
++            "path": d.path,
++            "title": d.info.title,
++            "pages": d.info.pages.len(),
++            "current_page": view.current + 1,
++            "dirty": d.dirty,
++            "comments": comments.iter().map(|a| json!({
++                "page": a.page + 1,
++                "index": a.index + 1,
++                "type": a.subtype,
++                "author": a.author,
++                "contents": a.contents,
++                "reply_to": a.parent.map(|(page, index)| json!({ "page": page + 1, "index": index + 1 })),
++            })).collect::<Vec<_>>(),
++            "fields": d.info.fields.iter().map(|f| json!({ "name": f.name, "kind": format!("{:?}", f.kind), "value": f.value, "page": f.page.map(|p| p + 1) })).collect::<Vec<_>>(),
++            "bookmarks": bookmarks(&d.info.outline),
++        });
++        if let Some(text) = params.get("text").and_then(Value::as_str).map(str::to_lowercase).filter(|t| !t.is_empty()) {
++            let has = |s: Option<&str>| s.is_some_and(|s| s.to_lowercase().contains(&text));
++            let matches: Vec<Value> = comments
++                .iter()
++                .filter(|a| has(a.contents.as_deref()))
++                .map(|a| json!({ "in": "comment", "page": a.page + 1, "index": a.index + 1, "text": a.contents }))
++                .chain(
++                    d.info.fields.iter().filter(|f| has(Some(f.name.as_str())) || has(f.value.as_deref())).map(|f| json!({ "in": "field", "name": f.name, "page": f.page.map(|p| p + 1), "text": f.value })),
++                )
++                .collect();
++            out["matches"] = json!(matches);
++        }
++        Ok(out)
++    }
++
+     fn command(&mut self, id: &str) -> Reply {
+         let spec = pdfcraft_engine::commands::command(id).ok_or_else(|| format!("unknown command {id:?} (see ui.commands)"))?;
+         if !self.command_enabled(spec) {
+diff --git a/crates/ui-egui/src/control/requests.rs b/crates/ui-egui/src/control/requests.rs
+index 0c926ab..f252fe5 100644
+--- a/crates/ui-egui/src/control/requests.rs
++++ b/crates/ui-egui/src/control/requests.rs
+@@ -1,3 +1,4 @@
++// Changed by Misty: window.pdfcraft on every page load with the shared Craft method names, so agents can use PdfCraft in a Misty tab.
+ use super::screenshot::Geometry;
+ use super::{Action, Control, Host, NodeId, Reply, Value, accesskit, json};
+ 
+@@ -16,6 +17,7 @@ impl Control {
+                 Ok(Handled::Now(Ok(state)))
+             }
+             "ui.commands" => Ok(Handled::Now(Ok(host.commands()))),
++            "document.inspect" => Ok(Handled::Now(host.document(p))),
+             "ui.panel" | "ui.dock.reset" => Ok(Handled::Now(host.panel(method == "ui.dock.reset", p))),
+             "ui.command" if str_param("id")? == "ui.panel" => Ok(Handled::Now(host.panel(false, p.get("params").unwrap_or(p)))),
+             "ui.command" => Ok(Handled::Now(host.command(str_param("id")?))),
+@@ -88,7 +90,7 @@ impl Control {
+                 Ok(Handled::Screenshot(region))
+             }
+             other => Err(format!(
+-                "unknown method {other:?} (ui.state, ui.inspect, ui.click, ui.focus, ui.resize, ui.quit, ui.move, ui.drag, ui.type, ui.key, ui.command, ui.commands, ui.set, ui.open, ui.screenshot)"
++                "unknown method {other:?} (ui.state, ui.inspect, ui.click, ui.focus, ui.resize, ui.quit, ui.move, ui.drag, ui.type, ui.key, ui.command, ui.commands, ui.set, ui.open, ui.screenshot, document.inspect)"
+             )),
+         })();
+         r.unwrap_or_else(|e| Handled::Now(Err(e)))

@@ -1,13 +1,13 @@
 {
   "id": "photocraft",
+  "build": true,
   "name": "PhotoCraft",
   "description": "Open-source image editor",
   "maker": "storytold",
-  "upstream": "storytold/photocraft",
-  "web_asset": "photocraft-web-{version}.zip",
   "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.photocraft.png",
   "manifest": {
     "name": "PhotoCraft",
+    "brief": "PhotoCraft edits images like Photoshop: documents of layers (pixel, text, shape, adjustment) with masks and history. The tool bar is on the left, the canvas in the middle and the Layers, Channels, History and Actions panels on the right. It opens PSD, PSB, layered TIFF, the common image formats and SVG; a save or export writes the file back into the Space.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the document (its name, size, layers with their names, kinds and a text layer's words, and history) and inspect_ui reads the app's state. Make a document first if none is open: file.new {width, height}. Common commands: layer.new.layer {name}, layer.setProps {layer?, name}, type.create {x, y, text, size?, font?} (named after its text), file.saveAs {path: \"name.png\"} with the format from its extension. Read the document after a change to check it.",
     "logo": "logo.png",
     "entry": "index.html",
     "opens": [
@@ -30,5 +30,5 @@
       "to": "app/snippets"
     }
   ],
-  "strip_top": true
+  "strip_top": false
 }

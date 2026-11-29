@@ -1,0 +1,324 @@
+diff --git a/apps/craft-anything-web/Cargo.toml b/apps/craft-anything-web/Cargo.toml
+index 96bcb1d..c411144 100644
+--- a/apps/craft-anything-web/Cargo.toml
++++ b/apps/craft-anything-web/Cargo.toml
+@@ -1,3 +1,4 @@
++# Changed by Misty: adds craft-web-api so agents can use Craft Anything in a Misty tab.
+ [package]
+ name = "craft-anything-web"
+ description = "Craft Anything in the browser: drop a file to see what it is (eframe web runner, WebGPU with WebGL2 fallback)"
+@@ -30,3 +31,7 @@ rfd = { workspace = true }
+ wasm-bindgen = "0.2"
+ wasm-bindgen-futures = "0.4"
+ web-sys = { version = "0.3", features = ["Window", "Document", "Element", "HtmlCanvasElement", "Location"] }
++# The page command API (storytold/craft-libs#413): window.craft_anything, answered by the viewer.
++craft-web-api = { git = "https://github.com/storytold/craft-libs", rev = "2bfc45c49378effb801c6433758fb5aaa5d7808e", version = "0.1.0" }
++# A file handed to `file.open` arrives as base64.
++base64 = "0.22"
+diff --git a/apps/craft-anything-web/src/api.rs b/apps/craft-anything-web/src/api.rs
+new file mode 100644
+index 0000000..d024eb6
+--- /dev/null
++++ b/apps/craft-anything-web/src/api.rs
+@@ -0,0 +1,214 @@
++// Changed by Misty: adds craft-web-api so agents can use Craft Anything in a Misty tab.
++//! `window.craft_anything`: the page command API (`craft-web-api`, storytold/craft-libs#413), the same
++//! shape every Craft web build has, so an agent driving the page in a browser tab uses the same calls:
++//!
++//! ```js
++//! await craft_anything.commands()                                        // what the viewer can do
++//! await craft_anything.execute("file.open", {name: "ls", data: base64})  // look at a file → the answer
++//! await craft_anything.docInspect({text: "arm64"})                       // the answer on screen now
++//! await craft_anything.uiInspect()                                       // the view and the open file
++//! ```
++//!
++//! The crate owns the JavaScript side. This module queues each request for the viewer, which answers
++//! it on its next frame and wakes the waiting call. A call the page gave up on (its timeout) is
++//! dropped unanswered, so it never runs late. The web viewer has no screenshot, so `screenshot` is
++//! not installed.
++
++use std::cell::RefCell;
++use std::collections::VecDeque;
++use std::future::Future;
++use std::pin::Pin;
++use std::rc::Rc;
++use std::task::{Poll, Waker};
++
++use base64::Engine as _;
++use craft_web_api::methods::Methods;
++use craft_web_api::page::{PageApi, Request};
++use serde_json::{Value, json};
++
++use crate::viewer::Viewer;
++
++/// The app id in `window.<app>`: the canvas id without `_canvas`.
++const APP: &str = "craft_anything";
++
++/// How many requests may wait for the viewer at once.
++const QUEUE: usize = 64;
++
++/// The one command: look at a file, as the Open button and a drop do.
++const OPEN: &str = "file.open";
++
++type Reply = Pin<Box<dyn Future<Output = Value>>>;
++
++/// Where the viewer leaves its reply, and the call waiting for it.
++#[derive(Default)]
++struct Slot {
++    reply: Option<Value>,
++    waker: Option<Waker>,
++}
++
++struct Pending {
++    method: String,
++    params: Value,
++    slot: Rc<RefCell<Slot>>,
++}
++
++/// The requests waiting for the viewer's next frame.
++#[derive(Clone, Default)]
++pub struct Control(Rc<RefCell<VecDeque<Pending>>>);
++
++/// Put `window.craft_anything` on the page and return the queue the shell answers each frame.
++pub fn install(ctx: egui::Context) -> Control {
++    let control = Control::default();
++    let queue = control.clone();
++    let request: Request = Rc::new(move |method: String, params: Value| -> Reply {
++        let slot = Rc::new(RefCell::new(Slot::default()));
++        {
++            let mut waiting = queue.0.borrow_mut();
++            if waiting.len() >= QUEUE {
++                let error = format!("{APP} is busy: {QUEUE} requests are already waiting for the app");
++                return Box::pin(async move { json!({"ok": false, "error": error}) });
++            }
++            waiting.push_back(Pending { method, params, slot: slot.clone() });
++        }
++        ctx.request_repaint();
++        Box::pin(std::future::poll_fn(move |cx| {
++            let mut slot = slot.borrow_mut();
++            match slot.reply.take() {
++                Some(reply) => Poll::Ready(reply),
++                None => {
++                    slot.waker = Some(cx.waker().clone());
++                    Poll::Pending
++                }
++            }
++        }))
++    });
++    let methods = Methods { screenshot: None, ..Methods::default() };
++    if let Err(e) = Rc::new(PageApi::new(APP, methods, request)).install() {
++        log::warn!("couldn't install window.{APP}: {e:?}");
++    }
++    control
++}
++
++impl Control {
++    /// Answer every waiting request, before the viewer draws this frame.
++    pub fn answer(&self, viewer: &mut Viewer, ui: &egui::Ui) {
++        let pending: Vec<Pending> = self.0.borrow_mut().drain(..).collect();
++        for p in pending {
++            if Rc::strong_count(&p.slot) == 1 {
++                continue;
++            }
++            let reply = match handle(viewer, ui, &p.method, &p.params) {
++                Ok(result) => json!({"ok": true, "result": result}),
++                Err(error) => json!({"ok": false, "error": error}),
++            };
++            let mut slot = p.slot.borrow_mut();
++            slot.reply = Some(reply);
++            if let Some(waker) = slot.waker.take() {
++                waker.wake();
++            }
++        }
++    }
++}
++
++fn handle(viewer: &mut Viewer, ui: &egui::Ui, method: &str, params: &Value) -> Result<Value, String> {
++    let text = |key: &str| params.get(key).and_then(Value::as_str).filter(|s| !s.is_empty());
++    match method {
++        "engine.commands" => Ok(commands(text("search"))),
++        "engine.execute" => execute(viewer, params),
++        "document.inspect" => Ok(document(viewer, text("text"))),
++        "ui.inspect" => Ok(ui_state(viewer, ui)),
++        _ => Err(format!("the Craft Anything web viewer has no method {method}")),
++    }
++}
++
++fn commands(search: Option<&str>) -> Value {
++    let open = json!({
++        "id": OPEN,
++        "label": "Open a file…",
++        "enabled": true,
++        "menu": [],
++        "params": {
++            "name": "the file's name (its extension helps identify it)",
++            "data": "the file's contents, base64",
++        },
++    });
++    let shown = search.is_none_or(|s| {
++        let s = s.to_lowercase();
++        ["file.open", "open a file", "look", "triage", "what is this"].iter().any(|w| w.contains(&s) || s.contains(w))
++    });
++    json!({"commands": if shown { vec![open] } else { vec![] }})
++}
++
++fn execute(viewer: &mut Viewer, params: &Value) -> Result<Value, String> {
++    let command = params.get("command").and_then(Value::as_str).unwrap_or_default();
++    if command != OPEN {
++        return Err(format!("no command {command}: the web viewer has only {OPEN}"));
++    }
++    let args = params.get("params").unwrap_or(&Value::Null);
++    let data = args.get("data").and_then(Value::as_str).ok_or(format!("{OPEN} takes the file's contents as data (base64)"))?;
++    let bytes = base64::engine::general_purpose::STANDARD.decode(data.trim()).map_err(|e| format!("data isn't base64: {e}"))?;
++    let name = args.get("name").and_then(Value::as_str).filter(|n| !n.is_empty()).unwrap_or("the file");
++    viewer.take(name.to_string(), &bytes);
++    match viewer.error() {
++        Some(e) => Err(e.to_string()),
++        None => Ok(document(viewer, None)),
++    }
++}
++
++/// The answer on screen: what the file is, how sure, its facts and what the viewer can't tell.
++fn document(viewer: &Viewer, text: Option<&str>) -> Value {
++    let Some(l) = viewer.current() else {
++        return json!({"open": false, "error": viewer.error()});
++    };
++    let facts: Vec<Value> = l.facts.iter().map(|(k, v)| json!({"label": k, "value": v})).collect();
++    let details = serde_json::from_str::<Value>(&l.details).unwrap_or(Value::Null);
++    let mut doc = json!({
++        "open": true,
++        "file_name": l.file_name,
++        "summary": l.summary,
++        "confidence": l.confidence,
++        "facts": facts,
++        "limitations": l.limitations,
++        "details": details,
++    });
++    if let Some(text) = text {
++        let needle = text.to_lowercase();
++        let has = |s: &str| s.to_lowercase().contains(&needle);
++        let mut found = Vec::new();
++        if has(&l.summary) {
++            found.push(json!({"in": "summary", "text": l.summary}));
++        }
++        for (k, v) in &l.facts {
++            if has(k) || has(v) {
++                found.push(json!({"in": "facts", "label": k, "value": v}));
++            }
++        }
++        for m in &l.limitations {
++            if has(m) {
++                found.push(json!({"in": "limitations", "text": m}));
++            }
++        }
++        if has(&l.details) {
++            found.push(json!({"in": "details"}));
++        }
++        doc["matches"] = Value::Array(found);
++    }
++    doc
++}
++
++fn ui_state(viewer: &Viewer, ui: &egui::Ui) -> Value {
++    let view = match (viewer.error(), viewer.current()) {
++        (Some(_), _) => "error",
++        (None, Some(_)) => "answer",
++        (None, None) => "welcome",
++    };
++    let documents: Vec<Value> = viewer.current().map(|l| json!({"id": 0, "title": l.file_name, "active": true, "dirty": false})).into_iter().collect();
++    let size = ui.max_rect().size();
++    json!({
++        "app": "Craft Anything",
++        "view": view,
++        "error": viewer.error(),
++        "documents": documents,
++        "window": {"width": size.x, "height": size.y},
++    })
++}
+diff --git a/apps/craft-anything-web/src/main.rs b/apps/craft-anything-web/src/main.rs
+index 3fe325e..59996c0 100644
+--- a/apps/craft-anything-web/src/main.rs
++++ b/apps/craft-anything-web/src/main.rs
+@@ -1,3 +1,4 @@
++// Changed by Misty: adds craft-web-api so agents can use Craft Anything in a Misty tab.
+ //! Craft Anything in the browser: a small viewer that tells you what a file is.
+ //!
+ //! It runs only the wasm-safe crates (formats, analysis, evidence), entirely in the page: the file
+@@ -11,6 +12,8 @@
+ // The viewer and triage only run in the browser; natively they're compiled (and tested) but unused.
+ #![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+ 
++#[cfg(target_arch = "wasm32")]
++mod api;
+ mod triage;
+ mod viewer;
+ #[cfg(target_arch = "wasm32")]
+diff --git a/apps/craft-anything-web/src/viewer.rs b/apps/craft-anything-web/src/viewer.rs
+index 0f1c5ce..879ef62 100644
+--- a/apps/craft-anything-web/src/viewer.rs
++++ b/apps/craft-anything-web/src/viewer.rs
+@@ -1,3 +1,4 @@
++// Changed by Misty: adds craft-web-api so agents can use Craft Anything in a Misty tab.
+ //! The page: a welcome screen, drag and drop (and an Open button), then the answer.
+ 
+ use crate::triage::{Look, MAX_BYTES, look};
+@@ -52,7 +53,8 @@ impl Viewer {
+         ctx.set_visuals_of(egui::Theme::Dark, visuals);
+     }
+ 
+-    fn take(&mut self, name: String, bytes: &[u8]) {
++    /// Look at a file: what the Open button and a drop do, and the page API's `file.open`.
++    pub fn take(&mut self, name: String, bytes: &[u8]) {
+         if bytes.len() > MAX_BYTES {
+             self.error = Some(format!("{name} is larger than {} MB, which is more than the web viewer reads.", MAX_BYTES / (1024 * 1024)));
+             return;
+@@ -61,6 +63,16 @@ impl Viewer {
+         self.look = Some(look(&name, bytes));
+     }
+ 
++    /// The answer on screen, if a file has been looked at.
++    pub fn current(&self) -> Option<&Look> {
++        self.look.as_ref()
++    }
++
++    /// Why the last file couldn't be read, while that is what the page shows.
++    pub fn error(&self) -> Option<&str> {
++        self.error.as_deref()
++    }
++
+     pub fn ui(&mut self, ui: &mut egui::Ui) {
+         let ctx = ui.ctx().clone();
+         let dropped = ctx.input_mut(|i| std::mem::take(&mut i.raw.dropped_files));
+diff --git a/apps/craft-anything-web/src/web.rs b/apps/craft-anything-web/src/web.rs
+index 2bab138..5d63a79 100644
+--- a/apps/craft-anything-web/src/web.rs
++++ b/apps/craft-anything-web/src/web.rs
+@@ -1,3 +1,4 @@
++// Changed by Misty: adds craft-web-api so agents can use Craft Anything in a Misty tab.
+ //! The browser shell: the eframe web runner and the file picker.
+ 
+ use crate::viewer::{Inbox, Viewer};
+@@ -37,7 +38,8 @@ pub fn start() {
+                     let inbox = Inbox::default();
+                     let open = open_picker(inbox.clone(), cc.egui_ctx.clone());
+                     let read_drop = read_dropped(inbox.clone(), cc.egui_ctx.clone());
+-                    Ok(Box::new(Shell { viewer: Viewer::new(inbox, open, read_drop) }))
++                    let control = crate::api::install(cc.egui_ctx.clone());
++                    Ok(Box::new(Shell { viewer: Viewer::new(inbox, open, read_drop), control }))
+                 }),
+             )
+             .await;
+@@ -89,10 +91,13 @@ fn query() -> String {
+ 
+ struct Shell {
+     viewer: Viewer,
++    /// `window.craft_anything`'s requests, answered before each frame is drawn.
++    control: crate::api::Control,
+ }
+ 
+ impl eframe::App for Shell {
+     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
++        self.control.answer(&mut self.viewer, ui);
+         self.viewer.ui(ui);
+     }
+ }

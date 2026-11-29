@@ -5,7 +5,7 @@ import { pinnedApps } from "./index.ts";
 import { r2Get, r2Put } from "./r2.ts";
 
 const pins = { apps: pinnedApps() };
-const sources = scriptSources();
+const sources = await scriptSources();
 const wanted = new Map();
 for (const file of referencedScripts(pins.apps)) wanted.set(file.sha256, file);
 

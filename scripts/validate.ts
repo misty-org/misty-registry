@@ -1,10 +1,10 @@
 // CI: the registry is what every Misty installs from, so every entry must be complete and safe before it can land.
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { built } from "./build.ts";
 import { referencedScripts, scriptSources } from "./files.ts";
-import { pinnedApps } from "./index.ts";
+import { pinnedApps, readTried } from "./index.ts";
 import { MOST_ROOT_BYTES, MOST_SHARD_BYTES } from "./kinds.ts";
-import { engineProblems, entryProblems, mcpProblems, ignoreProblems, pluginProblems, skillProblems, sourceConfigProblems, speechProblems, templateProblems } from "./lib.ts";
+import { briefProblems, engineProblems, entryProblems, mcpProblems, ignoreProblems, pluginProblems, policyProblems, skillProblems, sourceConfigProblems, speechProblems, templateProblems } from "./lib.ts";
 
 const root = new URL("../", import.meta.url);
 const pins = { apps: pinnedApps() };
@@ -16,7 +16,7 @@ for (const app of pins.apps ?? []) {
   if (seen.has(app.id)) problems.push(`${app.id}: listed twice`);
   seen.add(app.id);
 }
-const sources = scriptSources();
+const sources = await scriptSources();
 for (const file of referencedScripts(pins.apps ?? [])) {
   if (!sources.has(file.sha256)) problems.push(`${file.id}: no script here has the checksum its pin names; run refresh for it`);
 }
@@ -40,7 +40,32 @@ const awaitingHosting = (id) => {
 for (const id of described) {
   if (!seen.has(id) && !awaitingHosting(id)) problems.push(`${id}: described in apps/ but not pinned in index.min.json`);
 }
+for (const id of described) {
+  const config = JSON.parse(readFileSync(new URL(`apps/${id}.json`, root), "utf8"));
+  const manifest = config.manifest ?? {};
+  problems.push(...briefProblems(manifest, id));
+  const read = (path) => (existsSync(new URL(path, root)) ? readFileSync(new URL(path, root), "utf8") : undefined);
+  const adapterPath =
+    manifest.mcp === "adapter" || manifest.collab === "adapter"
+      ? typeof config.adapter_shared === "string"
+        ? `adapters/${config.adapter_shared}.js`
+        : `${config.build ? "builds" : "apps"}/${id}/adapter.js`
+      : undefined;
+  const pagePath = config.build && typeof manifest.entry === "string" && !manifest.entry.split("/").includes("..") ? `builds/${id}/app/${manifest.entry}` : undefined;
+  problems.push(
+    ...policyProblems(id, manifest, {
+      adapter: adapterPath && read(adapterPath),
+      adapterPath,
+      page: pagePath && read(pagePath),
+      pagePath,
+    }),
+  );
+}
 for (const id of seen) if (!described.includes(id)) problems.push(`${id}: pinned in index.min.json but not described in apps/`);
+for (const [id, version] of Object.entries(readTried())) {
+  if (!described.includes(id)) problems.push(`tried.json: ${id} isn't an app described in apps/`);
+  if (typeof version !== "string" || !version) problems.push(`tried.json: ${id} needs the version that was tried`);
+}
 // Speech models, voices and engines: each entry fit to ship, every id once, and the gathered files current.
 const speechIds = new Set();
 for (const group of ["hearing", "support"]) {
@@ -102,7 +127,7 @@ for (const name of list("sources")) {
   sourceIds.add(source.id);
 }
 // The index builds, and no part of it has grown past what is read whole: a part that has is split further.
-const index = built();
+const index = built({ includeUntried: true });
 if (Buffer.byteLength(JSON.stringify(index.root)) > MOST_ROOT_BYTES) problems.push("index.min.json: the root is past its size; move a part into a shard");
 for (const [path, text] of Object.entries(index.shards)) {
   if (Buffer.byteLength(text) > MOST_SHARD_BYTES) problems.push(`${path}: a shard is past its size; split the listing`);

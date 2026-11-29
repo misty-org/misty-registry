@@ -3,11 +3,11 @@
   "name": "TextureCraft",
   "description": "Open-source 3D texture painting",
   "maker": "storytold",
-  "upstream": "storytold/texturecraft",
-  "web_asset": "texturecraft-web-{version}.zip",
+  "build": true,
   "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.texturecraft.png",
   "manifest": {
     "name": "TextureCraft",
+    "brief": "TextureCraft paints 3D models like Substance Painter: a mesh's texture sets, each a stack of paint and fill layers with masks, painted in the 3D or 2D view. The viewport is in the middle, the Layers panel and properties on the right, with a Bake mode and an Export dialog. It opens .tcraft projects and meshes (glb, gltf, fbx, obj and more) and exports texture maps; in the browser saving and exporting go through the File menu, which saves into the Space.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the session (project, mesh, texture sets and the active set's layers with their names) and inspect_ui reads the app's state. Common commands: layer.add.paint {name?}, layer.add.fill {name?, color?, roughness?, metallic?}, layer.rename {layer?, name}, project.new {mesh?, name?}. Read the session after a change to check it.",
     "logo": "logo.png",
     "entry": "index.html",
     "opens": [
@@ -29,5 +29,5 @@
       "to": "app/snippets"
     }
   ],
-  "strip_top": true
+  "strip_top": false
 }

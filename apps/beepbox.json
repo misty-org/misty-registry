@@ -8,6 +8,7 @@
   "icon": "website/icon_shadow_192.png",
   "manifest": {
     "name": "BeepBox",
+    "brief": "BeepBox is a chiptune song maker: channels of instruments, each playing patterns of notes, with a pattern chosen for every bar. Its pattern editor is in the middle, the bar grid under it, and the song settings (tempo, key, scale, beats per bar) and instrument settings down the right. It opens and saves .beepbox files in the Space: the open song is saved to its file as it changes.\n\nRead the song with read_song first: it gives the tempo, key, scale, bar count and each channel's instruments and per-bar sequence. To change anything (tempo, key, notes, instruments), read it with read_song and full set to true, edit that BeepBox JSON (beatsPerMinute is the tempo) and pass the whole song back to write_song. play and pause start and stop playback. To check a change, read the song again.",
     "logo": "icon_shadow_192.png",
     "entry": "index.html",
     "opens": [
@@ -15,6 +16,7 @@
     ],
     "own_origin": true,
     "inline_scripts": true,
+    "eval_scripts": true,
     "shim": false,
     "network": [],
     "permissions": [

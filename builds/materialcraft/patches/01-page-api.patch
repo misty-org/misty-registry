@@ -1,0 +1,198 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 4fadfc6..0f56d62 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -930,6 +930,17 @@ dependencies = [
+  "zip 9.5.0",
+ ]
+ 
++[[package]]
++name = "craft-web-api"
++version = "0.1.0"
++source = "git+https://github.com/storytold/craft-libs?rev=2bfc45c49378effb801c6433758fb5aaa5d7808e#2bfc45c49378effb801c6433758fb5aaa5d7808e"
++dependencies = [
++ "js-sys",
++ "serde_json",
++ "wasm-bindgen",
++ "wasm-bindgen-futures",
++]
++
+ [[package]]
+ name = "craft-window"
+ version = "0.1.0"
+@@ -2781,11 +2792,13 @@ dependencies = [
+ name = "materialcraft-web"
+ version = "0.4.1"
+ dependencies = [
++ "craft-web-api",
+  "eframe",
+  "js-sys",
+  "log",
+  "materialcraft-engine",
+  "materialcraft-ui-egui",
++ "serde_json",
+  "wasm-bindgen",
+  "wasm-bindgen-futures",
+  "web-sys",
+diff --git a/apps/materialcraft-web/Cargo.toml b/apps/materialcraft-web/Cargo.toml
+index e52df34..8e10e08 100644
+--- a/apps/materialcraft-web/Cargo.toml
++++ b/apps/materialcraft-web/Cargo.toml
+@@ -1,3 +1,4 @@
++# Changed by Misty: adds craft-web-api so agents can use MaterialCraft in a Misty tab.
+ [package]
+ name = "materialcraft-web"
+ description = "MaterialCraft in the browser (eframe web runner, WebGPU with WebGL2 fallback)"
+@@ -21,6 +22,9 @@ log = { workspace = true }
+ [target.'cfg(target_arch = "wasm32")'.dependencies]
+ # `wgpu` pulls egui-wgpu's defaults: WebGPU plus the WebGL2 fallback.
+ eframe = { workspace = true, features = ["default_fonts", "wgpu", "accesskit", "persistence"] }
++# The page command API (storytold/craft-libs#413): window.materialcraft over the control channel.
++craft-web-api = { git = "https://github.com/storytold/craft-libs", rev = "2bfc45c49378effb801c6433758fb5aaa5d7808e", version = "0.1.0" }
++serde_json = { workspace = true }
+ wasm-bindgen = "0.2"
+ wasm-bindgen-futures = "0.4"
+ js-sys = "0.3"
+diff --git a/apps/materialcraft-web/src/api.rs b/apps/materialcraft-web/src/api.rs
+new file mode 100644
+index 0000000..5742185
+--- /dev/null
++++ b/apps/materialcraft-web/src/api.rs
+@@ -0,0 +1,102 @@
++// Changed by Misty: adds craft-web-api so agents can use MaterialCraft in a Misty tab.
++//! `window.materialcraft`: the page command API (`craft-web-api`, storytold/craft-libs#413) over the
++//! app's own control channel, the one the desktop control server drives (`--control`).
++//!
++//! The crate owns the JavaScript side (`request`, `execute`, `commands`, `docInspect`, `uiInspect`,
++//! `screenshot`, as promises with a timeout). This module is MaterialCraft's part: a [`Request`] that
++//! queues a [`ControlRequest`] for the app, which answers it on its next frame, and waits for the
++//! reply. The crate asks for the method names every Craft web build shares; MaterialCraft's channel
++//! calls three of them by its own names (`command.list`, `command.run`, `session.inspect`), so those
++//! are renamed on the way in and every other method passes through as it is.
++
++use std::rc::Rc;
++use std::sync::mpsc::{Receiver, TryRecvError, TrySendError, sync_channel};
++
++use craft_web_api::methods::Methods;
++use craft_web_api::page::{PageApi, Request};
++use eframe::egui;
++use materialcraft_ui_egui::ControlRequest;
++use serde_json::{Value, json};
++use wasm_bindgen_futures::JsFuture;
++
++/// The app id in `window.<app>`.
++const APP: &str = "materialcraft";
++
++/// How often a waiting call looks for the app's reply, in milliseconds (about a frame).
++const POLL_MS: i32 = 16;
++
++/// How many control requests may wait for the app at once, as many as `craft-web-api` lets wait.
++const QUEUE: usize = 64;
++
++/// Put `window.materialcraft` on the page and return the queue the app drains each frame (hand it
++/// to `MaterialCraftApp::control`). An existing `window.materialcraft` keeps the functions it has.
++pub fn install(ctx: egui::Context) -> Receiver<ControlRequest> {
++    let (queue, requests) = sync_channel::<ControlRequest>(QUEUE);
++    let request: Request = Rc::new(move |method, params| {
++        let (method, params) = own_method(method, params);
++        let (control, reply) = ControlRequest::new(method, params);
++        if let Err(refused) = queue.try_send(control) {
++            let error = match refused {
++                TrySendError::Full(_) => format!("materialcraft is busy: {QUEUE} requests are already waiting for the app"),
++                TrySendError::Disconnected(_) => "the app is not running".to_string(),
++            };
++            return Box::pin(async move { json!({"ok": false, "error": error}) });
++        }
++        ctx.request_repaint();
++        Box::pin(wait(reply))
++    });
++    if let Err(e) = Rc::new(PageApi::new(APP, Methods::default(), request)).install() {
++        log::warn!("couldn't install window.{APP}: {e:?}");
++    }
++    requests
++}
++
++/// A shared Craft method as MaterialCraft's control channel names it.
++fn own_method(method: String, params: Value) -> (String, Value) {
++    let field = |name: &str| params.get(name).filter(|v| !v.is_null()).cloned();
++    match method.as_str() {
++        "engine.commands" => {
++            let filter = field("search").or_else(|| field("filter"));
++            ("command.list".to_string(), filter.map_or_else(|| json!({}), |filter| json!({"filter": filter})))
++        }
++        "engine.execute" => {
++            let mut run = json!({"id": field("command").or_else(|| field("id")).unwrap_or(Value::Null)});
++            if let Some(params) = field("params") {
++                run["params"] = params;
++            }
++            ("command.run".to_string(), run)
++        }
++        "document.inspect" => ("session.inspect".to_string(), params),
++        _ => (method, params),
++    }
++}
++
++/// The app's reply, polled about once a frame.
++async fn wait(reply: Receiver<Value>) -> Value {
++    loop {
++        match reply.try_recv() {
++            Ok(reply) => return reply,
++            Err(TryRecvError::Empty) => {
++                if !sleep(POLL_MS).await {
++                    return json!({"ok": false, "error": "this page has no timer to wait for the app with"});
++                }
++            }
++            Err(TryRecvError::Disconnected) => return json!({"ok": false, "error": "the app dropped the request"}),
++        }
++    }
++}
++
++/// Wait `ms` milliseconds; `false` when this page has no timer to wait with, so the caller ends the
++/// call with an error instead of going round again at once.
++async fn sleep(ms: i32) -> bool {
++    let timer = std::cell::Cell::new(false);
++    let promise = js_sys::Promise::new(&mut |resolve, _| {
++        let set = web_sys::window().is_some_and(|w| w.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, ms).is_ok());
++        timer.set(set);
++        if !set {
++            let _ = resolve.call0(&wasm_bindgen::JsValue::UNDEFINED);
++        }
++    });
++    let _ = JsFuture::from(promise).await;
++    timer.get()
++}
+diff --git a/apps/materialcraft-web/src/main.rs b/apps/materialcraft-web/src/main.rs
+index f8e7792..b50760b 100644
+--- a/apps/materialcraft-web/src/main.rs
++++ b/apps/materialcraft-web/src/main.rs
+@@ -1,3 +1,4 @@
++// Changed by Misty: adds craft-web-api so agents can use MaterialCraft in a Misty tab.
+ //! MaterialCraft in the browser.
+ //!
+ //! Runs the same [`materialcraft_ui_egui::MaterialCraftApp`] as the desktop app through eframe's web
+@@ -12,6 +13,8 @@
+ #![forbid(unsafe_code)]
+ #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
+ 
++#[cfg(target_arch = "wasm32")]
++mod api;
+ #[cfg(target_arch = "wasm32")]
+ mod web;
+ 
+diff --git a/apps/materialcraft-web/src/web.rs b/apps/materialcraft-web/src/web.rs
+index 3280a1e..1cadf80 100644
+--- a/apps/materialcraft-web/src/web.rs
++++ b/apps/materialcraft-web/src/web.rs
+@@ -1,3 +1,4 @@
++// Changed by Misty: adds craft-web-api so agents can use MaterialCraft in a Misty tab.
+ //! The eframe web runner: canvas lookup, backend selection, the loading screen's startup steps,
+ //! browser shortcuts the app takes over, and startup errors shown in the page.
+ 
+@@ -53,6 +54,7 @@ async fn run(canvas: web_sys::HtmlCanvasElement) -> Result<(), String> {
+             options,
+             Box::new(|cc| {
+                 let mut app = MaterialCraftApp::new(cc, session);
++                app.control = Some(crate::api::install(cc.egui_ctx.clone()));
+                 // One thread cooks in the browser: keep previews small.
+                 app.ui.prefs.preview_size = app.ui.prefs.preview_size.clamp(128, 256);
+                 Ok(Box::new(app))

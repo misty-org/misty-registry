@@ -1,13 +1,13 @@
 {
   "id": "craft-anything",
+  "build": true,
   "name": "Craft Anything",
   "description": "Explore how software works and build your own version",
   "maker": "storytold",
-  "upstream": "storytold/craft-anything",
-  "web_asset": "craft-anything-web-{version}.zip",
   "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.craft-anything.png",
   "manifest": {
     "name": "Craft Anything",
+    "brief": "Craft Anything looks at any file and says what it is: its kind, how sure it is, its facts, and what it can't tell. It has an Open button and takes a dropped file; it changes nothing and saves nothing.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the answer on screen (open, file_name, summary, confidence, facts, limitations, details) and inspect_ui reads the view. Its one command is file.open: run execute with command file.open and the file from your working folder as file, or with params {name, data} where data is the file's contents in base64. Then read the answer with inspect_document.",
     "logo": "logo.png",
     "entry": "index.html",
     "opens": [],
@@ -27,5 +27,5 @@
       "to": "app/snippets"
     }
   ],
-  "strip_top": true
+  "strip_top": false
 }

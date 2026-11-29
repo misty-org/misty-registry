@@ -1,3 +1,8 @@
+import { agentOfCall, connect, joinAsAgent, openDocument } from "@misty/sdk";
+import { peersOf } from "@misty/sdk/store";
+
+var MistySDK = { agentOfCall: agentOfCall, connect: connect, joinAsAgent: joinAsAgent, openDocument: openDocument, peersOf: peersOf };
+
 (function () {
   "use strict";
 
@@ -436,10 +441,10 @@
   }
 
   function paintPeers() {
-    if (!room || !editor || !window.MistySDK || typeof window.MistySDK.peersOf !== "function") return;
+    if (!room || !editor) return;
     var T = three();
     var seen = new Set();
-    window.MistySDK.peersOf(room).forEach(function (peer) {
+    MistySDK.peersOf(room).forEach(function (peer) {
       var uuid = selectedOf(peer.state);
       var node = uuid ? editor.objectByUuid(uuid) : null;
       if (!node || node === editor.scene) return;
@@ -538,13 +543,7 @@
   }
 
   function sdk() {
-    return new Promise(function (resolve) {
-      var check = function () {
-        resolve(window.MistySDK && typeof window.MistySDK.connect === "function" ? window.MistySDK : null);
-      };
-      if (window.MistySDK || document.readyState !== "loading") check();
-      else document.addEventListener("DOMContentLoaded", check, { once: true });
-    });
+    return Promise.resolve(MistySDK);
   }
 
   var opened = null;
@@ -653,7 +652,33 @@
       name: "read_scene",
       description: "Read the open 3D scene as a tree of its objects: each one's uuid, type, name, position, rotation in degrees, scale, color and children. Everyone with the scene open sees the same scene live.",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      outputSchema: {
+        type: "object",
+        properties: {
+          file: { type: ["string", "null"], description: "The Space file's name." },
+          live: { type: "boolean", description: "Whether everyone with the scene open edits it live." },
+          scene: {
+            type: "object",
+            properties: {
+              uuid: { type: "string" },
+              type: { type: "string" },
+              name: { type: "string" },
+              position: { type: "array", items: { type: "number" } },
+              rotation: { type: "array", items: { type: "number" }, description: "In degrees." },
+              scale: { type: "array", items: { type: "number" } },
+              visible: { type: "boolean" },
+              geometry: { type: "string" },
+              color: { type: "string" },
+              children: { type: "array", items: { type: "object" }, description: "The objects in it, each the same shape." },
+            },
+            required: ["uuid", "type", "position", "rotation", "scale", "visible"],
+          },
+        },
+        required: ["file", "live", "scene"],
+        additionalProperties: false,
+      },
       annotations: { readOnlyHint: true },
+      phrase: "Read the scene",
     },
     {
       name: "add_object",
@@ -661,18 +686,25 @@
       inputSchema: {
         type: "object",
         properties: {
-          kind: { type: "string", enum: Object.keys(SHAPES).concat(Object.keys(LIGHTS)) },
-          name: { type: "string" },
-          position: { type: "array", items: { type: "number" }, minItems: 3, maxItems: 3 },
-          rotation: { type: "array", items: { type: "number" }, minItems: 3, maxItems: 3 },
-          scale: { type: "array", items: { type: "number" }, minItems: 3, maxItems: 3 },
-          color: { type: "string" },
+          kind: { type: "string", enum: Object.keys(SHAPES).concat(Object.keys(LIGHTS)), description: "The shape or light to add." },
+          name: { type: "string", description: "Its name; the kind's own when left out." },
+          position: { type: "array", items: { type: "number" }, minItems: 3, maxItems: 3, description: "Where it goes, as x, y and z." },
+          rotation: { type: "array", items: { type: "number" }, minItems: 3, maxItems: 3, description: "Its turn about x, y and z, in degrees." },
+          scale: { type: "array", items: { type: "number" }, minItems: 3, maxItems: 3, description: "Its scale along x, y and z." },
+          color: { type: "string", description: "Its color, such as #ff8800." },
           parent: { type: "string", description: "The uuid of the object to put it in; the scene when left out." },
         },
         required: ["kind"],
         additionalProperties: false,
       },
-      annotations: { readOnlyHint: false },
+      outputSchema: {
+        type: "object",
+        properties: { uuid: { type: "string", description: "The new object's uuid." } },
+        required: ["uuid"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      phrase: "Added a {kind}",
     },
     {
       name: "update_object",
@@ -680,40 +712,73 @@
       inputSchema: {
         type: "object",
         properties: {
-          uuid: { type: "string" },
-          name: { type: "string" },
-          position: { type: "array", items: { type: "number" }, minItems: 3, maxItems: 3 },
-          rotation: { type: "array", items: { type: "number" }, minItems: 3, maxItems: 3 },
-          scale: { type: "array", items: { type: "number" }, minItems: 3, maxItems: 3 },
-          color: { type: "string" },
-          visible: { type: "boolean" },
+          uuid: { type: "string", description: "The object's uuid, from read_scene." },
+          name: { type: "string", description: "Its new name." },
+          position: { type: "array", items: { type: "number" }, minItems: 3, maxItems: 3, description: "Where it goes, as x, y and z." },
+          rotation: { type: "array", items: { type: "number" }, minItems: 3, maxItems: 3, description: "Its turn about x, y and z, in degrees." },
+          scale: { type: "array", items: { type: "number" }, minItems: 3, maxItems: 3, description: "Its scale along x, y and z." },
+          color: { type: "string", description: "Its color, such as #ff8800." },
+          visible: { type: "boolean", description: "Whether it shows." },
         },
         required: ["uuid"],
         additionalProperties: false,
       },
-      annotations: { readOnlyHint: false },
+      outputSchema: {
+        type: "object",
+        description: "The object changed: its uuid, and when the scene isn't live the rest of it as read_scene shows it.",
+        properties: {
+          uuid: { type: "string" },
+          type: { type: "string" },
+          name: { type: "string" },
+          position: { type: "array", items: { type: "number" } },
+          rotation: { type: "array", items: { type: "number" } },
+          scale: { type: "array", items: { type: "number" } },
+          visible: { type: "boolean" },
+          geometry: { type: "string" },
+          color: { type: "string" },
+          children: { type: "array", items: { type: "object" } },
+        },
+        required: ["uuid"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      phrase: "Changed an object",
     },
     {
       name: "undo_my_change",
       description: "Take back your own last change to the scene, leaving everyone else's as they are.",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
-      annotations: { readOnlyHint: false },
+      outputSchema: {
+        type: "object",
+        properties: { undone: { type: "boolean", description: "Whether there was a change of yours to take back." } },
+        required: ["undone"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      phrase: "Undid its last change",
     },
     {
       name: "remove_object",
       description: "Take an object, and everything in it, out of the scene by its uuid.",
       inputSchema: {
         type: "object",
-        properties: { uuid: { type: "string" } },
+        properties: { uuid: { type: "string", description: "The object's uuid, from read_scene." } },
         required: ["uuid"],
         additionalProperties: false,
       },
-      annotations: { readOnlyHint: false },
+      outputSchema: {
+        type: "object",
+        properties: { ok: { type: "boolean", description: "True once it is out of the scene." } },
+        required: ["ok"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+      phrase: "Removed an object",
     },
   ];
 
   function agentIn(context) {
-    var sdk = window.MistySDK;
+    var sdk = MistySDK;
     if (!bound || !room || !sdk || typeof sdk.agentOfCall !== "function") return null;
     var agent = sdk.agentOfCall(context);
     if (!agent) return null;
@@ -751,7 +816,7 @@
         var node;
         if (SHAPES[input.kind]) node = new T.Mesh(SHAPES[input.kind](T), new T.MeshStandardMaterial());
         else if (LIGHTS[input.kind]) node = LIGHTS[input.kind](T);
-        else throw new Error("Pick a kind: " + Object.keys(SHAPES).concat(Object.keys(LIGHTS)).join(", ") + ".");
+        else throw new Error("There's no kind " + input.kind + ". Pick one of " + Object.keys(SHAPES).concat(Object.keys(LIGHTS)).join(", ") + ".");
         node.name = input.kind.replace(/_/g, " ").replace(/^./, function (letter) { return letter.toUpperCase(); });
         place(node, input);
         var parent = typeof input.parent === "string" ? find(input.parent) : current.scene;
@@ -814,7 +879,7 @@
         var node;
         if (SHAPES[input.kind]) node = new T.Mesh(SHAPES[input.kind](T), new T.MeshStandardMaterial());
         else if (LIGHTS[input.kind]) node = LIGHTS[input.kind](T);
-        else throw new Error("Pick a kind: " + Object.keys(SHAPES).concat(Object.keys(LIGHTS)).join(", ") + ".");
+        else throw new Error("There's no kind " + input.kind + ". Pick one of " + Object.keys(SHAPES).concat(Object.keys(LIGHTS)).join(", ") + ".");
         node.name = input.kind.replace(/_/g, " ").replace(/^./, function (letter) { return letter.toUpperCase(); });
         place(node, input);
         var parent = typeof input.parent === "string" ? find(input.parent) : current.scene;
@@ -833,9 +898,9 @@
         current.removeObject(find(input.uuid));
         return { ok: true };
       case "undo_my_change":
-        throw new Error("Only a live scene keeps each agent's own changes to undo.");
+        throw new Error("Only a live scene keeps each agent's own changes to undo. Put it back with update_object, add_object or remove_object instead.");
       default:
-        throw new Error("The three.js editor has no tool called " + name + ".");
+        throw new Error("The three.js editor has no tool called " + name + ". Its tools are read_scene, add_object, update_object, remove_object and undo_my_change.");
     }
   }
 
@@ -847,7 +912,9 @@
         title: tool.title,
         description: tool.description,
         inputSchema: tool.inputSchema,
+        outputSchema: tool.outputSchema,
         annotations: tool.annotations,
+        phrase: tool.phrase,
         execute: function (input, options) { return call(tool.name, input, options || {}); },
       }).catch(function () {});
     });

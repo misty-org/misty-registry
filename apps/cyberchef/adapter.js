@@ -1,3 +1,5 @@
+import { connect } from "@misty/sdk";
+
 (function () {
   "use strict";
 
@@ -111,7 +113,41 @@
       name: "read_kitchen",
       description: "Read CyberChef's kitchen: the recipe (its operations in order, each with its args), the input and the output, and whether it is baking now.",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      outputSchema: {
+        type: "object",
+        properties: {
+          baking: { type: "boolean" },
+          recipe: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { op: { type: "string" }, args: { type: "array" }, disabled: { type: "boolean" }, breakpoint: { type: "boolean" } },
+            },
+          },
+          input: {
+            type: "object",
+            properties: {
+              text: { type: "string" },
+              length: { type: "number", description: "The whole text's length." },
+              cut: { type: "boolean", description: "True when text holds only the first 20000 characters." },
+            },
+            required: ["text", "length"],
+          },
+          output: {
+            type: "object",
+            properties: {
+              text: { type: "string" },
+              length: { type: "number", description: "The whole text's length." },
+              cut: { type: "boolean", description: "True when text holds only the first 20000 characters." },
+            },
+            required: ["text", "length"],
+          },
+        },
+        required: ["baking", "recipe", "input", "output"],
+        additionalProperties: false,
+      },
       annotations: { readOnlyHint: true },
+      phrase: "Read the kitchen",
     },
     {
       name: "find_operations",
@@ -121,7 +157,31 @@
         properties: { search: { type: "string", description: "Words to look for." } },
         additionalProperties: false,
       },
+      outputSchema: {
+        type: "object",
+        properties: {
+          operations: {
+            type: "array",
+            description: "At most 50 matching operations.",
+            items: {
+              type: "object",
+              properties: {
+                op: { type: "string" },
+                description: { type: "string" },
+                args: {
+                  type: "array",
+                  items: { type: "object", properties: { name: { type: "string" }, type: { type: "string" }, value: {} } },
+                },
+              },
+              required: ["op", "description", "args"],
+            },
+          },
+        },
+        required: ["operations"],
+        additionalProperties: false,
+      },
       annotations: { readOnlyHint: true },
+      phrase: "Looked up operations for {search}",
     },
     {
       name: "set_recipe",
@@ -131,13 +191,14 @@
         properties: {
           recipe: {
             type: "array",
+            description: "The operations, in the order they run.",
             items: {
               type: "object",
               properties: {
-                op: { type: "string" },
-                args: { type: "array" },
-                disabled: { type: "boolean" },
-                breakpoint: { type: "boolean" },
+                op: { type: "string", description: "The operation's name, from find_operations." },
+                args: { type: "array", description: "Its args, in the order find_operations lists them; its defaults when left out." },
+                disabled: { type: "boolean", description: "Keep it in the recipe but skip it." },
+                breakpoint: { type: "boolean", description: "Stop baking before it." },
               },
               required: ["op"],
             },
@@ -146,24 +207,45 @@
         required: ["recipe"],
         additionalProperties: false,
       },
-      annotations: { readOnlyHint: false },
+      outputSchema: {
+        type: "object",
+        properties: { ok: { type: "boolean", description: "True once the recipe is set." } },
+        required: ["ok"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      phrase: "Set the recipe",
     },
     {
       name: "set_input",
       description: "Replace the input with this text. It bakes when auto bake is on.",
       inputSchema: {
         type: "object",
-        properties: { text: { type: "string" } },
+        properties: { text: { type: "string", description: "The whole input." } },
         required: ["text"],
         additionalProperties: false,
       },
-      annotations: { readOnlyHint: false },
+      outputSchema: {
+        type: "object",
+        properties: { ok: { type: "boolean", description: "True once the input is set." } },
+        required: ["ok"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      phrase: "Set the input",
     },
     {
       name: "bake",
       description: "Run the recipe on the input now. The output shows in read_kitchen once it has baked.",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
-      annotations: { readOnlyHint: false },
+      outputSchema: {
+        type: "object",
+        properties: { ok: { type: "boolean", description: "True once baking has started." } },
+        required: ["ok"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      phrase: "Baked the recipe",
     },
   ];
 
@@ -181,7 +263,7 @@
       case "find_operations":
         return { operations: operations(input.search) };
       case "set_recipe": {
-        if (!Array.isArray(input.recipe)) throw new Error("Give the recipe as a list of operations.");
+        if (!Array.isArray(input.recipe)) throw new Error("Give the recipe as a list of operations, each {\"op\": name, \"args\": [...]}, with names from find_operations.");
         var known = object(current.operations);
         var recipe = input.recipe.map(function (step) {
           var op = object(step);
@@ -199,7 +281,7 @@
         return { ok: true };
       }
       case "set_input":
-        if (typeof input.text !== "string") throw new Error("Give the input as text.");
+        if (typeof input.text !== "string") throw new Error("Give the input as text, in text.");
         current.setInput(input.text);
         current.autoBake();
         return { ok: true };
@@ -207,9 +289,11 @@
         current.bake();
         return { ok: true };
       default:
-        throw new Error("CyberChef has no tool called " + name + ".");
+        throw new Error("CyberChef has no tool called " + name + ". Its tools are read_kitchen, find_operations, set_recipe, set_input and bake.");
     }
   }
+
+  connect({ applyTheme: false }).catch(function () {});
 
   var context = document.modelContext;
   if (context && typeof context.registerTool === "function") {
@@ -219,7 +303,9 @@
         title: tool.title,
         description: tool.description,
         inputSchema: tool.inputSchema,
+        outputSchema: tool.outputSchema,
         annotations: tool.annotations,
+        phrase: tool.phrase,
         execute: function (input, options) { return call(tool.name, input, options || {}); },
       }).catch(function () {});
     });

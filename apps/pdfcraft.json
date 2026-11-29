@@ -1,13 +1,13 @@
 {
   "id": "pdfcraft",
+  "build": true,
   "name": "PdfCraft",
   "description": "Open-source PDF workbench",
   "maker": "storytold",
-  "upstream": "storytold/pdfcraft",
-  "web_asset": "pdfcraft-web-{version}.zip",
   "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.pdfcraft.png",
   "manifest": {
     "name": "PdfCraft",
+    "brief": "PDFCraft edits PDFs like Acrobat: pages, comments, forms, bookmarks and exports. Document tabs are along the top with the File, Edit, View and Pages menus, the All tools panel on the left and the Inspector panels (Comments, Bookmarks, Pages, Fields, Layers) on the right. It opens PDFs, makes PDFs from files and images, and exports Word, PowerPoint, HTML, RTF, text and images; a save writes the file back into the Space.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the open PDF (its pages, its comments with their text, form fields and bookmarks; pass text to find it there) and inspect_ui reads the app's state, with where each page is on screen (active.pages_on_screen, in points). Menu commands take no params: create.blank makes a new one-page PDF, and page.insert_blank, page.rotate, page.delete, file.save and export.docx act on the open one. comment.note (Add a sticky note) and comment.freetext (Add a text box) pick a comment tool: then click on the page with execute ui.click {x, y}, type with ui.type {text} and post with ui.key {key: \"Enter\", modifiers: [\"command\"]}. ui.inspect {query} finds widgets on screen for ui.click {label} or {id}. Read the document after a change to check it.",
     "logo": "logo.png",
     "entry": "index.html",
     "opens": [
@@ -29,5 +29,5 @@
       "to": "app/snippets"
     }
   ],
-  "strip_top": true
+  "strip_top": false
 }

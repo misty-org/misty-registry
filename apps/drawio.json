@@ -8,6 +8,7 @@
   "icon": "src/main/webapp/images/drawlogo256.png",
   "manifest": {
     "name": "draw.io",
+    "brief": "draw.io makes diagrams: flowcharts, org charts, network and architecture diagrams, made of shapes (vertices) joined by connectors (edges) on one or more pages. The shape library is on the left, the canvas in the middle and the format panel on the right. It opens and saves .drawio and .drawio.svg files in the Space, and everyone with a file open edits it live.\n\nRead the page with read_diagram first: every cell's id, kind, label, style, position and size, and what each edge joins. add_cells adds shapes and connectors, giving each an id so edges in the same call can name their source and target; a style string sets the look (rhombus for a decision, ellipse, rounded=1). change_cells changes labels, styles, places or ends by id, delete_cells removes cells, add_mermaid turns Mermaid into editable cells, and undo_my_change takes back your own last change. export saves the page as svg, png or drawio into the Space.",
     "logo": "images/drawlogo256.png",
     "entry": "index.html",
     "opens": [".drawio", ".drawio.svg", "application/vnd.jgraph.mxfile"],

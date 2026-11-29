@@ -1,13 +1,13 @@
 {
   "id": "figcraft",
+  "build": true,
   "name": "FigCraft",
   "description": "Open-source interface design and prototyping",
   "maker": "storytold",
-  "upstream": "storytold/figcraft",
-  "web_asset": "figcraft-web-{version}.zip",
   "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.figcraft.png",
   "manifest": {
     "name": "FigCraft",
+    "brief": "FigCraft designs interfaces like Figma: pages of frames holding text, shapes and components, with prototypes. The toolbar is along the top, layers on the left, the canvas in the middle and the Design, Prototype and Inspect panels on the right. It opens .figcraft, .fig, .penpot, .sketch, SVG and images and saves .figcraft; it exports PNG, JPG, SVG, PDF and WebP.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the current page's layer tree with each node's name, and inspect_ui reads the app's state. It may start on its home screen with no file: run file.new first. Common commands: node.create {type: \"frame\", name, x?, y?, width?, height?, parent?, props?, children?} (a button is a frame with a fill and cornerRadius holding a text child), text.create {text, parent, name?}, object.rename {ids, name}, node.set {ids, props}, file.export {ids?, format?}. Read the page after a change to check it.",
     "logo": "logo.png",
     "entry": "index.html",
     "opens": [],
@@ -27,5 +27,5 @@
       "to": "app/snippets"
     }
   ],
-  "strip_top": true
+  "strip_top": false
 }

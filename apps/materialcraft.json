@@ -1,13 +1,13 @@
 {
   "id": "materialcraft",
+  "build": true,
   "name": "MaterialCraft",
   "description": "Open-source node-based procedural materials",
   "maker": "storytold",
-  "upstream": "storytold/materialcraft",
-  "web_asset": "materialcraft-web-{version}.zip",
   "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.materialcraft.png",
   "manifest": {
     "name": "MaterialCraft",
+    "brief": "MaterialCraft builds procedural materials like Substance Designer: graphs of nodes whose outputs become a material's textures. The Explorer and Library are on the left, the graph in the middle, and the 2D and 3D views and the selected node's properties around it. It opens .sbs, .mcraft and .mcmat files and exports texture outputs (PNG, JPG, TGA, EXR, HDR); in the browser saving and exporting go through the File menu, which saves into the Space.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the session (the package, its graphs with names, and the open graph's nodes and connections) and inspect_ui reads the app's state. Common commands: file.new {name?, template?: empty, pbr or atomics}, graph.node.add {def, at?, params?, label?}, graph.connect {from, fromPort?, to, toPort?}, graph.rename {name}. Read the session after a change to check it.",
     "logo": "logo.png",
     "entry": "index.html",
     "opens": [],
@@ -27,5 +27,5 @@
       "to": "app/snippets"
     }
   ],
-  "strip_top": true
+  "strip_top": false
 }

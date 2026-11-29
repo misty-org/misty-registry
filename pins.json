@@ -20,6 +20,7 @@
       ],
       "manifest": {
         "name": "BeepBox",
+        "brief": "BeepBox is a chiptune song maker: channels of instruments, each playing patterns of notes, with a pattern chosen for every bar. Its pattern editor is in the middle, the bar grid under it, and the song settings (tempo, key, scale, beats per bar) and instrument settings down the right. It opens and saves .beepbox files in the Space: the open song is saved to its file as it changes.\n\nRead the song with read_song first: it gives the tempo, key, scale, bar count and each channel's instruments and per-bar sequence. To change anything (tempo, key, notes, instruments), read it with read_song and full set to true, edit that BeepBox JSON (beatsPerMinute is the tempo) and pass the whole song back to write_song. play and pause start and stop playback. To check a change, read the song again.",
         "logo": "icon_shadow_192.png",
         "entry": "index.html",
         "opens": [
@@ -27,6 +28,7 @@
         ],
         "own_origin": true,
         "inline_scripts": true,
+        "eval_scripts": true,
         "shim": false,
         "network": [],
         "permissions": [
@@ -40,9 +42,9 @@
       "add_files": [
         {
           "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/8f1c74790f388ea502243aaa83dcca71ff4966363cdd871b09964ac058ab7987.js",
-          "sha256": "8f1c74790f388ea502243aaa83dcca71ff4966363cdd871b09964ac058ab7987",
-          "size": 7402
+          "url": "https://registry.mistysys.com/files/b2edae045a5f2db1615524be8f2de4e7d72986fe4cf65742ef136a7498a352de.js",
+          "sha256": "b2edae045a5f2db1615524be8f2de4e7d72986fe4cf65742ef136a7498a352de",
+          "size": 9891
         }
       ]
     },
@@ -53,18 +55,19 @@
       "maker": "storytold",
       "upstream": "storytold/cadcraft",
       "license": "MIT OR Apache-2.0",
-      "version": "0.20.1",
-      "tag": "v0.20.1",
-      "source": "https://github.com/storytold/cadcraft/releases/download/v0.20.1/cadcraft-web-0.20.1.zip",
-      "url": "https://registry.mistysys.com/apps/cadcraft-0.20.1-300e870c50b6.zip",
-      "sha256": "300e870c50b66d371055915ba95e3ddbfd4c45431466d5214743b5dcab95a0e1",
-      "size": 11420690,
-      "logo": "https://raw.githubusercontent.com/storytold/cadcraft/v0.20.1/assets/app-icon/hicolor/256x256/apps/ai.storyteller.cadcraft.png",
+      "version": "0.21.0",
+      "tag": "v0.21.0",
+      "source": "https://github.com/storytold/cadcraft/releases/download/v0.21.0/cadcraft-web-0.21.0.zip",
+      "url": "https://registry.mistysys.com/apps/cadcraft-0.21.0-196dcb94489b.zip",
+      "sha256": "196dcb94489b088079790378ee331765d7abf4738da262563ceb08019b408ee3",
+      "size": 17897992,
+      "logo": "https://raw.githubusercontent.com/storytold/cadcraft/v0.21.0/assets/app-icon/hicolor/256x256/apps/ai.storyteller.cadcraft.png",
       "permissions": [
         "files"
       ],
       "manifest": {
         "name": "CADCraft",
+        "brief": "CADCraft draws 2D CAD drawings like AutoCAD: lines, rectangles, circles, text and dimensions on layers. The menu bar is along the top, tool sets on the left, the Layers and Properties palettes on the right and the command line along the bottom. It opens DXF and DWG files and saves DXF; a save writes the file back into the Space.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the drawing (its layers, extents and entities, a text's words in its geometry) and inspect_ui reads the app's state. It may start with no drawing open: run new first. Common commands: rectang {p1: [x, y], dimensions: [length, width]} or {p1, p2}, line {points: [[x, y], ...]}, circle {center, radius}, text {at: [x, y], text, height} (pass a height such as 5, as the default is tiny), qsave to save. Read the drawing after a change to check it.",
         "logo": "logo.png",
         "entry": "index.html",
         "opens": [],
@@ -87,9 +90,9 @@
       "add_files": [
         {
           "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/f4dcfb83ae0f08907eb7dee35fbf3c81db4fa9dea0afd37912e40b325dba90e5.js",
-          "sha256": "f4dcfb83ae0f08907eb7dee35fbf3c81db4fa9dea0afd37912e40b325dba90e5",
-          "size": 18856
+          "url": "https://registry.mistysys.com/files/09c3de0882d9154f7ec5c4337602e7f30d57d4e1e965ee24443a86db598f7320.js",
+          "sha256": "09c3de0882d9154f7ec5c4337602e7f30d57d4e1e965ee24443a86db598f7320",
+          "size": 23598
         }
       ]
     },
@@ -157,6 +160,7 @@
       "permissions": [],
       "manifest": {
         "name": "CyberChef",
+        "brief": "CyberChef is a kitchen for data: a recipe of operations (encode, decode, hash, compress, encrypt, parse) runs on an input and shows the output. Operations are listed on the left, the recipe is in the middle with its Bake button, and the input and output sit on the right. It works on text pasted or set as its input; it does not open or save Space files.\n\nTo do a job: find_operations with a word such as base64, sha or gunzip gives each operation's exact name and its args in order; set_input puts the text in; set_recipe sets the operations in order as {op, args}; with auto bake off, call bake. Then read_kitchen shows the recipe, the input and the output. Start from an empty recipe when the task is new: set_recipe with an empty list.",
         "logo": "images/cyberchef-128x128.png",
         "entry": "CyberChef_v11.6.0.html",
         "opens": [],
@@ -173,9 +177,9 @@
       "add_files": [
         {
           "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/5de42118ab10bd0dcdb2aa1e589066ac6e9bac3e2fc67aba2098865ae2ce921d.js",
-          "sha256": "5de42118ab10bd0dcdb2aa1e589066ac6e9bac3e2fc67aba2098865ae2ce921d",
-          "size": 7468
+          "url": "https://registry.mistysys.com/files/38f0e9cf6d41ce91a4539ca35c21a7784c09a6bb429d2501bce52d014bdf942f.js",
+          "sha256": "38f0e9cf6d41ce91a4539ca35c21a7784c09a6bb429d2501bce52d014bdf942f",
+          "size": 11391
         }
       ]
     },
@@ -186,18 +190,19 @@
       "maker": "storytold",
       "upstream": "storytold/deckcraft",
       "license": "MIT OR Apache-2.0",
-      "version": "0.19.1",
-      "tag": "v0.19.1",
-      "source": "https://github.com/storytold/deckcraft/releases/download/v0.19.1/deckcraft-web-0.19.1.zip",
-      "url": "https://registry.mistysys.com/apps/deckcraft-0.19.1-28fcde83be9e.zip",
-      "sha256": "28fcde83be9e5b3020c05af980c252c8ef4d21b4717baaf04efde20f7dc5bf86",
-      "size": 12463655,
-      "logo": "https://raw.githubusercontent.com/storytold/deckcraft/v0.19.1/assets/app-icon/hicolor/256x256/apps/ai.storyteller.deckcraft.png",
+      "version": "0.20.0",
+      "tag": "v0.20.0",
+      "source": "https://github.com/storytold/deckcraft/releases/download/v0.20.0/deckcraft-web-0.20.0.zip",
+      "url": "https://registry.mistysys.com/apps/deckcraft-0.20.0-43df09982a84.zip",
+      "sha256": "43df09982a8472b7abf3519b9018c049f3b5024e77f7983ed7fd9644860e0551",
+      "size": 14201850,
+      "logo": "https://raw.githubusercontent.com/storytold/deckcraft/v0.20.0/assets/app-icon/hicolor/256x256/apps/ai.storyteller.deckcraft.png",
       "permissions": [
         "files"
       ],
       "manifest": {
         "name": "DeckCraft",
+        "brief": "DeckCraft makes slide presentations like PowerPoint. The ribbon is along the top (Home, Insert, Design and the rest), slide thumbnails with sections are on the left, the slide in the middle with its notes under it. It opens and saves .pptx and .deckcraft files and exports PDF, PNG, JPEG and GIF; a save writes the file back into the Space. A presentation is open when it starts.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the deck (each slide's index, title, layout and shapes) and inspect_ui reads the app's state. Common commands: slide.new {layout?, title?, body?} adds a slide (body lines split by \\n become bullets), slide.layout, slide.delete, slide.go {index}, text.set {id, text}, shape.insert {preset, rect: [x, y, w, h], text?}, file.save. execute slide.inspect {index} reads a slide's text. Read the deck after a change to check it.",
         "logo": "logo.png",
         "entry": "index.html",
         "opens": [],
@@ -220,9 +225,9 @@
       "add_files": [
         {
           "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/f4dcfb83ae0f08907eb7dee35fbf3c81db4fa9dea0afd37912e40b325dba90e5.js",
-          "sha256": "f4dcfb83ae0f08907eb7dee35fbf3c81db4fa9dea0afd37912e40b325dba90e5",
-          "size": 18856
+          "url": "https://registry.mistysys.com/files/09c3de0882d9154f7ec5c4337602e7f30d57d4e1e965ee24443a86db598f7320.js",
+          "sha256": "09c3de0882d9154f7ec5c4337602e7f30d57d4e1e965ee24443a86db598f7320",
+          "size": 23598
         }
       ]
     },
@@ -293,6 +298,7 @@
       ],
       "manifest": {
         "name": "draw.io",
+        "brief": "draw.io makes diagrams: flowcharts, org charts, network and architecture diagrams, made of shapes (vertices) joined by connectors (edges) on one or more pages. The shape library is on the left, the canvas in the middle and the format panel on the right. It opens and saves .drawio and .drawio.svg files in the Space, and everyone with a file open edits it live.\n\nRead the page with read_diagram first: every cell's id, kind, label, style, position and size, and what each edge joins. add_cells adds shapes and connectors, giving each an id so edges in the same call can name their source and target; a style string sets the look (rhombus for a decision, ellipse, rounded=1). change_cells changes labels, styles, places or ends by id, delete_cells removes cells, add_mermaid turns Mermaid into editable cells, and undo_my_change takes back your own last change. export saves the page as svg, png or drawio into the Space.",
         "logo": "images/drawlogo256.png",
         "entry": "index.html",
         "opens": [
@@ -317,9 +323,9 @@
       "add_files": [
         {
           "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/d23f8a89d2b9faa079767ef46945fa2206de1b7768f0751a7190188ea846206c.js",
-          "sha256": "d23f8a89d2b9faa079767ef46945fa2206de1b7768f0751a7190188ea846206c",
-          "size": 62579
+          "url": "https://registry.mistysys.com/files/fee7fc915d9d2a612be3dc239f9a61535668d2a6c6cf865e4e1ad369909d212a.js",
+          "sha256": "fee7fc915d9d2a612be3dc239f9a61535668d2a6c6cf865e4e1ad369909d212a",
+          "size": 68823
         }
       ]
     },
@@ -453,9 +459,9 @@
       "add_files": [
         {
           "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/f4dcfb83ae0f08907eb7dee35fbf3c81db4fa9dea0afd37912e40b325dba90e5.js",
-          "sha256": "f4dcfb83ae0f08907eb7dee35fbf3c81db4fa9dea0afd37912e40b325dba90e5",
-          "size": 18856
+          "url": "https://registry.mistysys.com/files/2975bf682b3856b4958d53f0de81d0711dee1a9b0c4526d0ed2906d0d82b71d0.js",
+          "sha256": "2975bf682b3856b4958d53f0de81d0711dee1a9b0c4526d0ed2906d0d82b71d0",
+          "size": 19154
         }
       ]
     },
@@ -502,9 +508,9 @@
       "add_files": [
         {
           "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/f4dcfb83ae0f08907eb7dee35fbf3c81db4fa9dea0afd37912e40b325dba90e5.js",
-          "sha256": "f4dcfb83ae0f08907eb7dee35fbf3c81db4fa9dea0afd37912e40b325dba90e5",
-          "size": 18856
+          "url": "https://registry.mistysys.com/files/2975bf682b3856b4958d53f0de81d0711dee1a9b0c4526d0ed2906d0d82b71d0.js",
+          "sha256": "2975bf682b3856b4958d53f0de81d0711dee1a9b0c4526d0ed2906d0d82b71d0",
+          "size": 19154
         }
       ]
     },
@@ -527,6 +533,7 @@
       ],
       "manifest": {
         "name": "GridCraft",
+        "brief": "GridCraft is a spreadsheet like Excel: workbooks of sheets with formulas, tables and charts. The ribbon is along the top (Home, Insert, Formulas, Data), with the Name Box and formula bar under it, sheet tabs along the bottom and the File tab as its backstage. It opens and saves XLSX, opens CSV, TSV, ODS and JSON, and exports CSV, HTML and PDF; a save writes the file back into the Space.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the workbook (its sheets with names and used ranges, tables, charts, defined names, selection and active cell, but not cell values) and inspect_ui reads the app's state. Common commands: cell.set {cell: \"B3\", input} where input is text, a number or a formula such as =B1+B2, range.setValues {range, values: [[...]]}, sheet.rename {sheet?, name}, formulas.defineName {name, refersTo}, file.save. To read values, run execute with cell.get {cell} or sheet.read. If no workbook is open, run file.new first.",
         "logo": "logo.png",
         "entry": "index.html",
         "opens": [],
@@ -549,9 +556,9 @@
       "add_files": [
         {
           "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/f4dcfb83ae0f08907eb7dee35fbf3c81db4fa9dea0afd37912e40b325dba90e5.js",
-          "sha256": "f4dcfb83ae0f08907eb7dee35fbf3c81db4fa9dea0afd37912e40b325dba90e5",
-          "size": 18856
+          "url": "https://registry.mistysys.com/files/09c3de0882d9154f7ec5c4337602e7f30d57d4e1e965ee24443a86db598f7320.js",
+          "sha256": "09c3de0882d9154f7ec5c4337602e7f30d57d4e1e965ee24443a86db598f7320",
+          "size": 23598
         }
       ]
     },
@@ -744,9 +751,9 @@
       "add_files": [
         {
           "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/f4dcfb83ae0f08907eb7dee35fbf3c81db4fa9dea0afd37912e40b325dba90e5.js",
-          "sha256": "f4dcfb83ae0f08907eb7dee35fbf3c81db4fa9dea0afd37912e40b325dba90e5",
-          "size": 18856
+          "url": "https://registry.mistysys.com/files/2975bf682b3856b4958d53f0de81d0711dee1a9b0c4526d0ed2906d0d82b71d0.js",
+          "sha256": "2975bf682b3856b4958d53f0de81d0711dee1a9b0c4526d0ed2906d0d82b71d0",
+          "size": 19154
         }
       ]
     },
@@ -770,6 +777,7 @@
       ],
       "manifest": {
         "name": "PDF.js",
+        "brief": "PDF.js is Mozilla's PDF viewer: the open PDF's pages in the middle, page thumbnails and the outline in the sidebar, and find, zoom, page number and markup tools (highlight, text, ink) in the toolbar along the top. It opens PDFs from the Space; markup a person adds is saved back into the file.\n\nread_info says which PDF is open, its title, how many pages it has, the page in view, whether it has unsaved markup and which page others with it open are on. read_text reads the text of a run of pages (up to 20 at once), find gives the pages a phrase is on with the line around it, and go_to_page shows a page. To answer a question about a PDF, find or read its text rather than guessing from the title.",
         "logo": "logo.png",
         "entry": "web/viewer.html",
         "opens": [
@@ -793,9 +801,9 @@
       "add_files": [
         {
           "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/4d9f8e35435b0c9fbe860a143db538fa2d84dba180d58a326e4c561637ffa0c6.js",
-          "sha256": "4d9f8e35435b0c9fbe860a143db538fa2d84dba180d58a326e4c561637ffa0c6",
-          "size": 10001
+          "url": "https://registry.mistysys.com/files/c51a2322102800108286dd1e9af9083653882d9dcff945b032cc57c1b4a33e14.js",
+          "sha256": "c51a2322102800108286dd1e9af9083653882d9dcff945b032cc57c1b4a33e14",
+          "size": 12394
         }
       ]
     },
@@ -878,41 +886,7 @@
         "shim": true,
         "permissions": [
           "files"
-        ],
-        "mcp": "binary"
-      },
-      "mcp_program": {
-        "program": "soundcraft-cli",
-        "args": [
-          "mcp"
-        ],
-        "read_root_flag": "--automation-read-root",
-        "write_root_flag": "--automation-write-root",
-        "env": {
-          "SOUNDCRAFT_NO_PREFS": "1"
-        },
-        "builds": {
-          "macos-aarch64": {
-            "url": "https://github.com/storytold/soundcraft/releases/download/v0.20.1/soundcraft-cli-0.20.1-macos-universal.zip",
-            "sha256": "866fcbfe32179e6652159385b4f676ba756e1cadb88fac3e9173e9643f763b51",
-            "size": 9011758
-          },
-          "macos-x86_64": {
-            "url": "https://github.com/storytold/soundcraft/releases/download/v0.20.1/soundcraft-cli-0.20.1-macos-universal.zip",
-            "sha256": "866fcbfe32179e6652159385b4f676ba756e1cadb88fac3e9173e9643f763b51",
-            "size": 9011758
-          },
-          "linux-x86_64": {
-            "url": "https://github.com/storytold/soundcraft/releases/download/v0.20.1/soundcraft-0.20.1-linux-x86_64.tar.gz",
-            "sha256": "caefcf85c4f1138717d592d31ce5be07f2fca616ec36d63fac6760cdefbe28a9",
-            "size": 21894484
-          },
-          "linux-aarch64": {
-            "url": "https://github.com/storytold/soundcraft/releases/download/v0.20.1/soundcraft-0.20.1-linux-aarch64.tar.gz",
-            "sha256": "93c6c6e5e37c0e57acea76201faacc777ed0f7b8fb8b86baaa71bb55cfd33dfd",
-            "size": 20185891
-          }
-        }
+        ]
       },
       "add_copies": [
         {
@@ -1043,6 +1017,7 @@
       ],
       "manifest": {
         "name": "VectorCraft",
+        "brief": "VectorCraft draws vector art like Illustrator: shapes, paths and text on artboards, in layers. The menus are along the top, the Tools panel on the left, the Control bar under the menus and the Layers, Swatches, Appearance and Properties panels on the right. It opens and saves .vectorcraft, SVG and PDF, opens EPS, DXF and images, and exports PNG, JPEG and WebP; a save writes the file back into the Space.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the document (artboards and the layer tree, each node's name, kind, bounds, fill and stroke, and a text's words) and inspect_ui reads the app's state. It may start with no document: run file.new {width, height} first. Common commands: shape.ellipse {x, y, width, height} (a circle when width equals height), shape.rectangle {x, y, width, height, radius?}, text.create {x, y, text, size?, font?, color?}, file.save, document.export {format}. Read the document after a change to check it.",
         "logo": "logo.png",
         "entry": "index.html",
         "opens": [
@@ -1067,9 +1042,9 @@
       "add_files": [
         {
           "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/f4dcfb83ae0f08907eb7dee35fbf3c81db4fa9dea0afd37912e40b325dba90e5.js",
-          "sha256": "f4dcfb83ae0f08907eb7dee35fbf3c81db4fa9dea0afd37912e40b325dba90e5",
-          "size": 18856
+          "url": "https://registry.mistysys.com/files/09c3de0882d9154f7ec5c4337602e7f30d57d4e1e965ee24443a86db598f7320.js",
+          "sha256": "09c3de0882d9154f7ec5c4337602e7f30d57d4e1e965ee24443a86db598f7320",
+          "size": 23598
         }
       ]
     },
@@ -1152,6 +1127,7 @@
       ],
       "manifest": {
         "name": "WordCraft",
+        "brief": "WordCraft writes documents like Word: paragraphs with styles, lists, tables, pictures, comments and tracked changes, on pages. The ribbon is along the top (Home, Insert, Layout, References, Review, View) with the File backstage, and the Styles and Navigation panes beside the page. It opens and saves .docx, .odt, .rtf, .html, .md and .txt and exports PDF; a save writes the file back into the Space.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the document (its blocks, each with its style, text and list, the selection, pages and words) and inspect_ui reads the app's state. Text goes in at the caret: caret.docStart or caret.docEnd moves it, text.insert {text} types, text.newParagraph starts a paragraph, para.style {style: \"Heading 1\"} sets a style, para.bullets and para.numbering make lists. For a heading at the start: caret.docStart, text.insert, text.newParagraph, caret.docStart, then para.style. file.save saves.",
         "logo": "logo.png",
         "entry": "index.html",
         "opens": [],
@@ -1174,9 +1150,9 @@
       "add_files": [
         {
           "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/f4dcfb83ae0f08907eb7dee35fbf3c81db4fa9dea0afd37912e40b325dba90e5.js",
-          "sha256": "f4dcfb83ae0f08907eb7dee35fbf3c81db4fa9dea0afd37912e40b325dba90e5",
-          "size": 18856
+          "url": "https://registry.mistysys.com/files/09c3de0882d9154f7ec5c4337602e7f30d57d4e1e965ee24443a86db598f7320.js",
+          "sha256": "09c3de0882d9154f7ec5c4337602e7f30d57d4e1e965ee24443a86db598f7320",
+          "size": 23598
         }
       ]
     }

@@ -84,7 +84,7 @@ function fetchAt(upstream, commit, source, paths) {
   git(source, "checkout", "--quiet", "FETCH_HEAD");
 }
 
-function sdkAt(commit) {
+export function sdkAt(commit) {
   const source = join(work, "src", `misty-sdk-${commit}`);
   const done = join(source, "packages", "sdk", "dist", "index.js");
   if (existsSync(done)) return join(source, "packages", "sdk");
@@ -94,7 +94,7 @@ function sdkAt(commit) {
   return join(source, "packages", "sdk");
 }
 
-function checkout(recipe) {
+export function checkout(recipe) {
   const source = join(work, "src", recipe.id);
   const head = existsSync(join(source, ".git"))
     ? execFileSync("git", ["rev-parse", "HEAD"], { cwd: source, encoding: "utf8" }).trim()
@@ -108,7 +108,7 @@ function checkout(recipe) {
   return source;
 }
 
-function patch(recipe, source) {
+export function patch(recipe, source) {
   const folder = join(builds, recipe.id, "patches");
   if (!existsSync(folder)) return;
   for (const file of readdirSync(folder).filter((name) => name.endsWith(".patch")).sort()) {

@@ -8,6 +8,7 @@
   "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.deckcraft.png",
   "manifest": {
     "name": "DeckCraft",
+    "brief": "DeckCraft makes slide presentations like PowerPoint. The ribbon is along the top (Home, Insert, Design and the rest), slide thumbnails with sections are on the left, the slide in the middle with its notes under it. It opens and saves .pptx and .deckcraft files and exports PDF, PNG, JPEG and GIF; a save writes the file back into the Space. A presentation is open when it starts.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the deck (each slide's index, title, layout and shapes) and inspect_ui reads the app's state. Common commands: slide.new {layout?, title?, body?} adds a slide (body lines split by \\n become bullets), slide.layout, slide.delete, slide.go {index}, text.set {id, text}, shape.insert {preset, rect: [x, y, w, h], text?}, file.save. execute slide.inspect {index} reads a slide's text. Read the deck after a change to check it.",
     "logo": "logo.png",
     "entry": "index.html",
     "opens": [],

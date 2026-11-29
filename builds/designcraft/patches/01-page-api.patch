@@ -1,0 +1,150 @@
+diff --git a/apps/designcraft-web/Cargo.toml b/apps/designcraft-web/Cargo.toml
+index 1922096..ffd479b 100644
+--- a/apps/designcraft-web/Cargo.toml
++++ b/apps/designcraft-web/Cargo.toml
+@@ -1,3 +1,4 @@
++# Changed by Misty: adds craft-web-api so agents can use DesignCraft in a Misty tab.
+ [package]
+ name = "designcraft-web"
+ description = "DesignCraft in the browser (eframe web runner, WebGPU with WebGL2 fallback)"
+@@ -24,6 +25,8 @@ log = { workspace = true }
+ serde_json = { workspace = true }
+ 
+ [target.'cfg(target_arch = "wasm32")'.dependencies]
++# The page command API (storytold/craft-libs#413): window.designcraft over the control channel.
++craft-web-api = { git = "https://github.com/storytold/craft-libs", rev = "33be35625e252cc4f06aa375b3b428521faea37d", version = "=0.1.0" }
+ # `wgpu` pulls egui-wgpu's defaults: WebGPU plus the WebGL2 fallback.
+ eframe = { workspace = true, features = ["default_fonts", "wgpu", "accesskit"] }
+ rfd = { workspace = true }
+diff --git a/apps/designcraft-web/src/api.rs b/apps/designcraft-web/src/api.rs
+new file mode 100644
+index 0000000..bc56e69
+--- /dev/null
++++ b/apps/designcraft-web/src/api.rs
+@@ -0,0 +1,80 @@
++// Changed by Misty: adds craft-web-api so agents can use DesignCraft in a Misty tab.
++//! `window.designcraft`: the page command API (`craft-web-api`, storytold/craft-libs#413) over the
++//! app's own control channel, the one the desktop control server drives (`designcraft_ui_egui::control`).
++//!
++//! The crate owns the JavaScript side (`request`, `execute`, `commands`, `docInspect`, `uiInspect`,
++//! `screenshot`, as promises with a timeout). This module is DesignCraft's part: a [`Request`] that
++//! queues a [`ControlRequest`] for the app, which answers it on its next frame, and waits for the
++//! reply. DesignCraft's control request has no abandon state, so a call the page gave up on still runs
++//! when the app reaches it, as it does for a desktop client that timed out.
++
++use std::rc::Rc;
++use std::sync::mpsc::{Receiver, TryRecvError, TrySendError, sync_channel};
++
++use craft_web_api::methods::Methods;
++use craft_web_api::page::{PageApi, Request};
++use designcraft_ui_egui::ControlRequest;
++use serde_json::{Value, json};
++use wasm_bindgen_futures::JsFuture;
++
++/// The app id in `window.<app>`.
++const APP: &str = "designcraft";
++
++/// How often a waiting call looks for the app's reply, in milliseconds (about a frame).
++const POLL_MS: i32 = 16;
++
++/// How many control requests may wait for the app at once. `craft-web-api` already refuses calls past its own
++/// in-flight limit; this bounds the app's queue too, so a flood of calls can't grow it without limit.
++const QUEUE: usize = 64;
++
++/// Put `window.designcraft` on the page and return the queue the app drains each frame (hand it to
++/// `DesignApp::with_control`). An existing `window.designcraft` keeps the functions it already has.
++pub fn install(ctx: egui::Context) -> Receiver<ControlRequest> {
++    let (queue, requests) = sync_channel::<ControlRequest>(QUEUE);
++    let request: Request = Rc::new(move |method, params| {
++        let (control, reply) = ControlRequest::new(method, params);
++        if let Err(refused) = queue.try_send(control) {
++            let error = match refused {
++                TrySendError::Full(_) => format!("designcraft is busy: {QUEUE} requests are already waiting for the app"),
++                TrySendError::Disconnected(_) => "the app is not running".to_string(),
++            };
++            return Box::pin(async move { json!({"ok": false, "error": error}) });
++        }
++        ctx.request_repaint();
++        Box::pin(wait(reply))
++    });
++    if let Err(e) = Rc::new(PageApi::new(APP, Methods::default(), request)).install() {
++        log::warn!("couldn't install window.{APP}: {e:?}");
++    }
++    requests
++}
++
++/// The app's reply, polled about once a frame.
++async fn wait(reply: Receiver<Value>) -> Value {
++    loop {
++        match reply.try_recv() {
++            Ok(reply) => return reply,
++            Err(TryRecvError::Empty) => {
++                if !sleep(POLL_MS).await {
++                    return json!({"ok": false, "error": "this page has no timer to wait for the app with"});
++                }
++            }
++            Err(TryRecvError::Disconnected) => return json!({"ok": false, "error": "the app dropped the request"}),
++        }
++    }
++}
++
++async fn sleep(ms: i32) -> bool {
++    // `false` when this page has no timer to wait with (no window, or the timer is refused): the caller ends the
++    // call with an error instead of going round again at once.
++    let timer = std::cell::Cell::new(false);
++    let promise = js_sys::Promise::new(&mut |resolve, _| {
++        let set = web_sys::window().is_some_and(|w| w.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, ms).is_ok());
++        timer.set(set);
++        if !set {
++            let _ = resolve.call0(&wasm_bindgen::JsValue::UNDEFINED);
++        }
++    });
++    let _ = JsFuture::from(promise).await;
++    timer.get()
++}
+diff --git a/apps/designcraft-web/src/main.rs b/apps/designcraft-web/src/main.rs
+index c478d88..76d30c2 100644
+--- a/apps/designcraft-web/src/main.rs
++++ b/apps/designcraft-web/src/main.rs
+@@ -1,3 +1,4 @@
++// Changed by Misty: adds craft-web-api so agents can use DesignCraft in a Misty tab.
+ //! DesignCraft in the browser.
+ //!
+ //! Runs the same [`designcraft_ui_egui::DesignApp`] as the desktop app through eframe's web
+@@ -5,7 +6,8 @@
+ //! from this directory (output in `dist/web`).
+ //!
+ //! Differences from the desktop app:
+-//! - no TCP control channel (browsers can't listen on sockets);
++//! - no TCP control channel (browsers can't listen on sockets); `window.designcraft` (`api`) drives
++//!   the same control channel from the page instead;
+ //! - File → Open / Place use the browser file picker; bytes arrive asynchronously through
+ //!   `Services::inbox` (`.designcraft` → `file.openBytes`, images → `file.place`);
+ //! - Save and Export trigger a browser download (Save in the format Preferences › File Handling
+@@ -25,6 +27,8 @@
+ #[cfg(any(target_arch = "wasm32", test))]
+ mod browser_policy;
+ 
++#[cfg(target_arch = "wasm32")]
++mod api;
+ #[cfg(target_arch = "wasm32")]
+ mod web;
+ 
+diff --git a/apps/designcraft-web/src/web.rs b/apps/designcraft-web/src/web.rs
+index f1eedc1..debd9e3 100644
+--- a/apps/designcraft-web/src/web.rs
++++ b/apps/designcraft-web/src/web.rs
+@@ -1,3 +1,4 @@
++// Changed by Misty: adds craft-web-api so agents can use DesignCraft in a Misty tab.
+ //! The browser shell: web `Services`, drag-and-drop, and the eframe web runner.
+ 
+ use super::browser_policy::{has_query_flag, mime_for};
+@@ -75,7 +76,7 @@ pub fn start() {
+                         });
+                     }
+                     let inbox: Inbox = Inbox::default();
+-                    let mut app = DesignApp::new(Session::new(), services(inbox.clone(), cc.egui_ctx.clone()));
++                    let mut app = DesignApp::new(Session::new(), services(inbox.clone(), cc.egui_ctx.clone())).with_control(crate::api::install(cc.egui_ctx.clone()));
+                     // The preferences saved by an earlier visit (as the desktop app reads prefs.json).
+                     let stored = local_storage().and_then(|s| s.get_item(prefs_store::KEY).ok().flatten());
+                     if let Some(prefs) = prefs_store::decode(stored.as_deref()) {

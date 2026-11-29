@@ -23,7 +23,7 @@ const safePath = (path) =>
   path.split("/").every((part) => part !== "" && part !== "." && part !== "..");
 
 /**
- * The platforms Misty runs an app's MCP program on, confined by the OS (`program.rs` in misty's
+ * The platforms Misty runs an app's local server on, confined by the OS (`app_server.rs` in misty's
  * `src-tauri/features/apps`). Windows waits until it runs in an AppContainer there.
  */
 export const PLATFORMS = new Set([
@@ -32,53 +32,6 @@ export const PLATFORMS = new Set([
   "linux-x86_64",
   "linux-aarch64",
 ]);
-const FLAG = /^--[a-z][a-z0-9-]*$/;
-
-/** An app's MCP server as a program of its maker's: its name, its arguments, and a release archive per platform. */
-function programProblems(app, upstream) {
-  const problems = [];
-  const need = (ok, text) => ok || problems.push(`${app?.id ?? "?"}: ${text}`);
-  const program = app.mcp_program;
-  need(app.manifest?.mcp === "binary" || app.manifest?.mcp === "program", "an app with an mcp_program says mcp: program (or binary) in its manifest");
-  need(
-    typeof program?.program === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(program.program),
-    "mcp_program.program must be the program's file name, without a folder or extension",
-  );
-  need(
-    Array.isArray(program?.args) && program.args.length <= 16 && program.args.every((arg) => typeof arg === "string" && arg.length <= 100),
-    "mcp_program.args must be a few short arguments",
-  );
-  // Misty keeps the program to the run's own folder with these; a program that can't be kept to it isn't run.
-  need(FLAG.test(program?.read_root_flag ?? "") && FLAG.test(program?.write_root_flag ?? ""), "mcp_program needs its read and write root flags");
-  // Variables the maker documents for running headless; Misty sets the ones that decide where a program loads from,
-  // reads and writes itself.
-  const reserved = new Set(["PATH", "HOME", "TMPDIR", "TMP", "TEMP", "LANG", "IFS"]);
-  need(
-    program?.env === undefined ||
-      (typeof program.env === "object" &&
-        Object.entries(program.env).every(
-          ([key, value]) =>
-            /^[A-Z0-9_]{1,64}$/.test(key) && !reserved.has(key) && !key.startsWith("LD_") && !key.startsWith("DYLD_") &&
-            typeof value === "string" && value.length <= 200,
-        )),
-    "mcp_program.env may set only the maker's own plain variables",
-  );
-  const builds = Object.entries(program?.builds ?? {});
-  need(builds.length > 0, "mcp_program needs a build for at least one platform");
-  for (const [platform, build] of builds) {
-    need(PLATFORMS.has(platform), `mcp_program platform ${platform} isn't one Misty runs on`);
-    need(
-      typeof build?.url === "string" &&
-        build.url.startsWith(`https://github.com/${upstream}/releases/download/`) &&
-        (build.url.endsWith(".zip") || build.url.endsWith(".tar.gz")),
-      `mcp_program ${platform} must be the maker's own .zip or .tar.gz release asset`,
-    );
-    need(typeof build?.sha256 === "string" && SHA256.test(build.sha256), `mcp_program ${platform} needs its sha256`);
-    need(Number.isInteger(build?.size) && build.size > 0 && build.size <= MAX_ZIP_BYTES, `mcp_program ${platform} size must be within the limit`);
-  }
-  return problems;
-}
-
 export const MAX_SERVER_BYTES = 1024 * 1024 * 1024;
 const SERVER_PLACEHOLDERS = new Set(["{port}", "{data}", "{parent}"]);
 
@@ -177,6 +130,15 @@ function scriptProblems(file, need, what, { local = false } = {}) {
 /** Problems with one registry entry, as sentences. An empty list means it is fit to ship. */
 export const BUILDS_ORIGIN = "https://registry.mistysys.com/apps/";
 
+export const MAX_BRIEF = 2000;
+
+export function briefProblems(manifest, id = "?") {
+  const brief = manifest?.brief;
+  if (brief === undefined) return [];
+  if (typeof brief === "string" && brief.trim() !== "" && brief.length <= MAX_BRIEF) return [];
+  return [`${id}: manifest brief must be a text for agents of at most ${MAX_BRIEF} characters`];
+}
+
 /**
  * The name a maker's release is mirrored under in the bucket: the app, its version and the start of its checksum, so a
  * zip is uploaded once and never replaced.
@@ -255,8 +217,12 @@ export function entryProblems(app, { local = false } = {}) {
         new Set(manifest.permissions).size === manifest.permissions.length,
       "permissions must be known and listed once",
     );
+    need(
+      manifest.mcp === undefined || ["frame", "adapter", "mcp-apps"].includes(manifest.mcp),
+      "manifest mcp must be frame, adapter or mcp-apps",
+    );
+    problems.push(...briefProblems(manifest, app?.id));
   }
-  if (app?.mcp_program !== undefined) problems.push(...programProblems(app, upstream));
   if (app?.server_program !== undefined) problems.push(...serverProblems(app, upstream));
   need(app?.server_program !== undefined || app?.manifest?.server === undefined, "manifest server needs the app's server_program");
   need(Array.isArray(app?.add_copies) && app.add_copies.every((c) => safePath(c?.from) && safePath(c?.to)), "add_copies must be paths inside the bundle");
@@ -266,6 +232,40 @@ export function entryProblems(app, { local = false } = {}) {
     scriptProblems(file, need, `added ${file?.path ?? "file"}`, { local });
   }
   need(typeof app?.strip_top === "boolean", "strip_top must say whether the release is in one folder");
+  need(app?.tests === undefined, "tests are gone: try the app in Misty and mark it in tried.json");
+  return problems;
+}
+
+const TOOL_NAME = /^[A-Za-z0-9_.-]{1,64}$/;
+const plain = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+
+const withoutComments = (code: string) =>
+  code.replace(/\/\*[\s\S]*?\*\//g, "").split("\n").filter((line) => !line.trimStart().startsWith("//")).join("\n");
+
+const EVALS = [/(?<![\w$])eval\s*\(/, /\bnew\s+Function\s*\(/, /(?<![\w$.])Function\s*\(\s*["'`]/, /\bset(?:Timeout|Interval)\s*\(\s*["'`]/];
+const RUN_TYPES = new Set(["", "text/javascript", "application/javascript", "module", "importmap"]);
+
+function inlineScripts(html: string) {
+  const page = html.replace(/<!--[\s\S]*?-->/g, "");
+  const tags = [...page.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)].filter(([, attributes, body]) => {
+    if (/\ssrc\s*=/i.test(attributes)) return false;
+    const type = /\stype\s*=\s*["']?([^"'\s>]*)/i.exec(attributes)?.[1]?.toLowerCase() ?? "";
+    return RUN_TYPES.has(type) && body.trim() !== "";
+  }).length;
+  const handlers = /<[a-z][^>]*\son[a-z]+\s*=/i.test(page) || /\bhref\s*=\s*["']?\s*javascript:/i.test(page);
+  return { tags, handlers };
+}
+
+export function policyProblems(id: string, manifest, { adapter, adapterPath, page, pagePath }: { adapter?: string; adapterPath?: string; page?: string; pagePath?: string }) {
+  const problems = [];
+  if (adapter !== undefined && !manifest?.eval_scripts && EVALS.some((pattern) => pattern.test(withoutComments(adapter)))) {
+    problems.push(`${id}: ${adapterPath} runs code from a string (eval, new Function or a string timer), which its page refuses without eval_scripts`);
+  }
+  if (page !== undefined && !manifest?.inline_scripts) {
+    const { tags, handlers } = inlineScripts(page);
+    if (tags) problems.push(`${id}: ${pagePath} has ${tags} inline script(s), which its page refuses without inline_scripts`);
+    if (handlers) problems.push(`${id}: ${pagePath} has inline event handlers or javascript: links, which its page refuses without inline_scripts`);
+  }
   return problems;
 }
 

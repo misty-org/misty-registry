@@ -8,6 +8,7 @@
   "icon": "src/web/static/images/logo/cyberchef.svg",
   "manifest": {
     "name": "CyberChef",
+    "brief": "CyberChef is a kitchen for data: a recipe of operations (encode, decode, hash, compress, encrypt, parse) runs on an input and shows the output. Operations are listed on the left, the recipe is in the middle with its Bake button, and the input and output sit on the right. It works on text pasted or set as its input; it does not open or save Space files.\n\nTo do a job: find_operations with a word such as base64, sha or gunzip gives each operation's exact name and its args in order; set_input puts the text in; set_recipe sets the operations in order as {op, args}; with auto bake off, call bake. Then read_kitchen shows the recipe, the input and the output. Start from an empty recipe when the task is new: set_recipe with an empty list.",
     "logo": "images/cyberchef-128x128.png",
     "entry": "CyberChef_v{version}.html",
     "opens": [],

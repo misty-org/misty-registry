@@ -7,6 +7,7 @@
   "icon": "public/apple-touch-icon.png",
   "manifest": {
     "name": "Excalidraw",
+    "brief": "Excalidraw is a hand-drawn style whiteboard that everyone in the Space draws on live. Its tools run along the top (select, rectangle, diamond, ellipse, arrow, line, draw, text, image), the style of what is selected shows on the left and the menu is at the top left. It opens and saves .excalidraw files in the Space.\n\nRead the board with read_scene first: each element's id, type, position, size, colors, text and what it is bound to. add_elements adds elements as skeletons such as {type: \"rectangle\", x, y, width, height, label: {text: \"Inbox\"}}; a label puts text inside a shape, and an arrow joins two elements with start: {id} and end: {id}, so give the shapes ids in the same call. They are placed to the right of what is there unless place_at_given_coordinates is true. update_elements changes elements by id, delete_elements removes them with their bound text and arrows, add_mermaid draws a Mermaid diagram as editable elements, undo_my_change takes back your own last change, and export saves the board as png, svg or excalidraw into the Space.",
     "logo": "icon.png",
     "entry": "index.html",
     "opens": [".excalidraw", "application/vnd.excalidraw+json"],

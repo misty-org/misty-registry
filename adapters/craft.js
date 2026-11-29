@@ -1,3 +1,7 @@
+import { connect } from "@misty/sdk";
+
+var MistySDK = { connect: connect };
+
 (function () {
   "use strict";
 
@@ -82,10 +86,54 @@
         if (change.file.updated_at === savedAt) return;
         current = change.file;
         savedAt = change.file.updated_at;
-        if (!dirty) reopen();
+        if (hostSeen) {
+          if (!dirty) reopen();
+          return;
+        }
+        pageUnsaved().then(function (unsaved) {
+          if (unsaved === false) reopen();
+        });
       },
       current.folder ? { folder: current.folder } : undefined,
     );
+  }
+
+  var UNSAVED_KEYS = { dirty: true, unsaved: true, modified: true, isdirty: true, hasunsavedchanges: true };
+
+  function unsavedIn(value, depth) {
+    if (!value || typeof value !== "object" || depth > 6) return null;
+    var seen = null;
+    var keys = Object.keys(value);
+    for (var index = 0; index < keys.length; index++) {
+      var key = keys[index];
+      var field = value[key];
+      if (typeof field === "boolean" && UNSAVED_KEYS[key.replace(/[_-]/g, "").toLowerCase()]) {
+        if (field) return true;
+        seen = false;
+      } else if (field && typeof field === "object") {
+        var inner = unsavedIn(field, depth + 1);
+        if (inner === true) return true;
+        if (inner === false) seen = false;
+      }
+    }
+    return seen;
+  }
+
+  function pageUnsaved() {
+    var page = api();
+    if (!page) return Promise.resolve(null);
+    var asks = [];
+    if (typeof page.uiInspect === "function") asks.push(Promise.resolve(page.uiInspect()).catch(function () { return null; }));
+    if (typeof page.docInspect === "function") asks.push(Promise.resolve(page.docInspect()).catch(function () { return null; }));
+    return Promise.all(asks).then(function (answers) {
+      var seen = null;
+      for (var index = 0; index < answers.length; index++) {
+        var found = unsavedIn(answers[index], 0);
+        if (found === true) return true;
+        if (found === false) seen = false;
+      }
+      return seen;
+    });
   }
 
   function reopen() {
@@ -182,7 +230,7 @@
     if (!canvas) return;
     app = canvas.id.replace(/_canvas$/, "");
     label = document.title || app;
-    if (window.MistySDK) canvas.setAttribute("data-host", "page");
+    canvas.setAttribute("data-host", "page");
     canvas.addEventListener(app + ":ready", function () {
       hostSeen = true;
       emit("host", { version: "1", handoff: false });
@@ -266,13 +314,7 @@
   };
 
   function sdk() {
-    return new Promise(function (resolve) {
-      var check = function () {
-        resolve(window.MistySDK && typeof window.MistySDK.connect === "function" ? window.MistySDK : null);
-      };
-      if (window.MistySDK || document.readyState !== "loading") check();
-      else document.addEventListener("DOMContentLoaded", check, { once: true });
-    });
+    return Promise.resolve(MistySDK);
   }
 
   sdk()
@@ -306,8 +348,17 @@
     return page;
   }
 
+  function offers(page) {
+    return {
+      inspect_document: !!page && typeof page.docInspect === "function",
+      inspect_ui: !!page && typeof page.uiInspect === "function",
+    };
+  }
+
   function toolList() {
-    return [
+    var has = offers(api());
+    var reader = has.inspect_document ? "inspect_document" : has.inspect_ui ? "inspect_ui" : "";
+    var tools = [
       {
         name: "commands",
         description: "List " + label + "'s commands, each one's id, label and whether it is enabled now. Pass search to narrow the list and see each match's place in the menus, shortcut and the params it takes. Run one with execute.",
@@ -316,11 +367,32 @@
           properties: { search: { type: "string", description: "Words to narrow the list by, such as picture or align." } },
           additionalProperties: false,
         },
+        phrase: "Looked up " + label + "'s commands",
+        outputSchema: {
+          type: "object",
+          properties: {
+            commands: {
+              type: "array",
+              description: "The commands: each one's id, label and whether it is enabled now; with search, also its place in the menus, its shortcut and its params.",
+              items: {
+                type: "object",
+                properties: {
+                  id: { type: "string" },
+                  label: { type: "string" },
+                  enabled: { type: "boolean" },
+                  menu: { type: "array", items: { type: "string" } },
+                },
+              },
+            },
+            result: { type: "array", description: "The same commands, when " + label + " lists them as a bare list.", items: { type: "object" } },
+          },
+          additionalProperties: true,
+        },
         annotations: { readOnlyHint: true },
       },
       {
         name: "execute",
-        description: "Run one of " + label + "'s commands in the open document, as its menus do: an id from commands and its params. A command that takes a file (a path or base64 data, such as insert.picture) takes it as file instead: a file in your working folder, which Misty hands to the app, so never put a file's data in params. Read the document with inspect_document before and after a change. Saving writes the file back into the Space.",
+        description: "Run one of " + label + "'s commands in the open document, as its menus do: an id from commands and its params. A command that takes a file (a path or base64 data, such as insert.picture) takes it as file instead: a file in your working folder, which Misty hands to the app, so never put a file's data in params." + (reader ? " Read " + (reader === "inspect_document" ? "the document" : label + "'s state") + " with " + reader + " before and after a change." : "") + " Saving writes the file back into the Space.",
         inputSchema: {
           type: "object",
           properties: {
@@ -332,12 +404,21 @@
               items: { type: "string", format: "misty-file" },
               description: "Files in your working folder, for a command that takes several (such as insert.photoAlbum's pictures), in order.",
             },
-            doc: { type: "number", description: "Which open document, from inspect_ui's documents; the active one when left out." },
+            doc: { type: "number", description: "Which open document" + (has.inspect_ui ? ", from inspect_ui's documents" : "") + "; the active one when left out." },
           },
           required: ["command"],
           additionalProperties: false,
         },
-        annotations: { readOnlyHint: false },
+        outputSchema: {
+          type: "object",
+          description: "What " + label + " says the command did, in its own words and fields.",
+          properties: {
+            result: { description: "What the command returned, when it isn't an object of its own." },
+          },
+          additionalProperties: true,
+        },
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+        phrase: "Ran {command}",
       },
       {
         name: "inspect_document",
@@ -350,15 +431,42 @@
           },
           additionalProperties: false,
         },
+        outputSchema: {
+          type: "object",
+          description: "The document as " + label + " describes it: its contents, the selection and its parts, and where the text appears when text is given.",
+          properties: {
+            result: { description: "What " + label + " returned, when it isn't an object of its own." },
+          },
+          additionalProperties: true,
+        },
         annotations: { readOnlyHint: true },
+        phrase: "Read the document",
       },
       {
         name: "inspect_ui",
         description: "Read " + label + "'s own state: the open view and dialog, the window's size, the open documents with their ids and titles, whether they have unsaved changes, and which Space file is open.",
         inputSchema: { type: "object", properties: {}, additionalProperties: false },
+        outputSchema: {
+          type: "object",
+          properties: {
+            app: { description: label + "'s own state: the open view and dialog, the window's size and the open documents." },
+            space_file: {
+              type: ["object", "null"],
+              description: "The Space file that is open, or null when none is.",
+              properties: { name: { type: "string" }, folder: { type: ["string", "null"] } },
+            },
+            unsaved: { type: "boolean", description: "Whether the open document has changes not yet saved." },
+          },
+          required: ["app", "space_file", "unsaved"],
+          additionalProperties: false,
+        },
         annotations: { readOnlyHint: true },
+        phrase: "Read " + label + "'s state",
       },
     ];
+    return tools.filter(function (tool) {
+      return has[tool.name] !== false;
+    });
   }
 
   function base64Of(file) {
@@ -418,6 +526,18 @@
     return Array.isArray(listed) ? short : Object.assign({}, listed, { commands: short });
   }
 
+  function matching(listed, search) {
+    var rows = Array.isArray(listed) ? listed : listed && Array.isArray(listed.commands) ? listed.commands : null;
+    if (!rows) return listed;
+    var words = search.toLowerCase().split(/\s+/).filter(Boolean);
+    var found = rows.filter(function (row) {
+      var text = JSON.stringify(row).toLowerCase();
+      return words.every(function (word) { return text.indexOf(word) >= 0; });
+    });
+    if (!found.length || found.length === rows.length) return listed;
+    return Array.isArray(listed) ? found : Object.assign({}, listed, { commands: found });
+  }
+
   function menuPath(page, command) {
     return Promise.resolve(page.request("engine.commands", { search: command }))
       .then(function (listed) {
@@ -430,7 +550,15 @@
       .catch(function () { return command; });
   }
 
+  function asObject(value) {
+    return value && typeof value === "object" && !Array.isArray(value) ? value : { result: value === undefined ? null : value };
+  }
+
   function call(name, args, context) {
+    return Promise.resolve(run(name, args, context)).then(asObject);
+  }
+
+  function run(name, args, context) {
     var input = object(args);
     var page = needApi();
     var point = context && typeof context.point === "function" ? context.point : null;
@@ -438,10 +566,12 @@
       case "commands": {
         var search = typeof input.search === "string" && input.search ? input.search : "";
         var listed = page.request("engine.commands", search ? { search: search } : {});
-        return search ? listed : Promise.resolve(listed).then(shortList);
+        return Promise.resolve(listed).then(function (rows) {
+          return search ? matching(rows, search) : shortList(rows);
+        });
       }
       case "execute": {
-        if (typeof input.command !== "string" || !input.command) throw new Error("Name the command to run, from commands.");
+        if (typeof input.command !== "string" || !input.command) throw new Error("Name the command to run: an id from commands.");
         var shown = point
           ? menuPath(page, input.command).then(function (doing) { point(canvas, doing); })
           : Promise.resolve();
@@ -454,18 +584,26 @@
         });
       }
       case "inspect_document": {
+        if (!offers(page).inspect_document) throw unknownTool(name);
         var query = {};
         if (typeof input.text === "string" && input.text) query.text = input.text;
         if (typeof input.doc === "number") query.doc = input.doc;
         return page.request("document.inspect", query);
       }
       case "inspect_ui":
+        if (!offers(page).inspect_ui) throw unknownTool(name);
         return page.request("ui.inspect", {}).then(function (state) {
-          return { app: state, space_file: current ? { name: current.name, folder: current.folder || null } : null, unsaved: dirty };
+          return { app: state, space_file: current ? { name: current.name, folder: current.folder || null } : null, unsaved: hostSeen ? dirty : unsavedIn(state, 0) === true };
         });
       default:
-        throw new Error(label + " has no tool called " + name + ".");
+        throw unknownTool(name);
     }
+  }
+
+  function unknownTool(name) {
+    var names = toolList().map(function (tool) { return tool.name; });
+    var last = names.pop();
+    return new Error(label + " has no tool called " + name + ". Its tools are " + (names.length ? names.join(", ") + " and " : "") + last + ".");
   }
 
   var registered = false;
@@ -479,19 +617,33 @@
         name: tool.name,
         description: tool.description,
         inputSchema: tool.inputSchema,
+        outputSchema: tool.outputSchema,
         annotations: tool.annotations,
+        phrase: tool.phrase,
         execute: function (input, options) { return call(tool.name, input, options); },
       }).catch(function () {});
     });
   }
 
-  if (document.modelContext && typeof document.modelContext.registerTool === "function") {
-    window.addEventListener("TrunkApplicationStarted", offerTools);
-    if (canvas) canvas.addEventListener(app + ":ready", offerTools);
-    else document.addEventListener("readystatechange", function () {
-      if (canvas) canvas.addEventListener(app + ":ready", offerTools);
+  function whenApi(then) {
+    if (!app || api()) return then();
+    if (Object.getOwnPropertyDescriptor(window, app)) return;
+    Object.defineProperty(window, app, {
+      configurable: true,
+      enumerable: true,
+      get: function () { return undefined; },
+      set: function (value) {
+        Object.defineProperty(window, app, { value: value, writable: true, configurable: true, enumerable: true });
+        then();
+      },
     });
-    offerTools();
+  }
+
+  if (document.modelContext && typeof document.modelContext.registerTool === "function") {
+    if (canvas) whenApi(offerTools);
+    else document.addEventListener("readystatechange", function () {
+      if (canvas) whenApi(offerTools);
+    });
   } else {
     var adapter = { call: call };
     Object.defineProperty(adapter, "tools", {

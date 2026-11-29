@@ -1,0 +1,190 @@
+diff --git a/apps/photocraft-web/Cargo.toml b/apps/photocraft-web/Cargo.toml
+index 7054d67..3917f72 100644
+--- a/apps/photocraft-web/Cargo.toml
++++ b/apps/photocraft-web/Cargo.toml
+@@ -1,3 +1,4 @@
++# Changed by Misty: adds craft-web-api so agents can use PhotoCraft in a Misty tab.
+ [package]
+ name = "photocraft-web"
+ description = "PhotoCraft in the browser (eframe web runner, WebGPU with WebGL2 fallback)"
+@@ -29,6 +30,9 @@ egui = { workspace = true }
+ log = { workspace = true }
+ 
+ [target.'cfg(target_arch = "wasm32")'.dependencies]
++# The page command API (storytold/craft-libs#413): window.photocraft over the control channel.
++craft-web-api = { git = "https://github.com/storytold/craft-libs", rev = "2bfc45c49378effb801c6433758fb5aaa5d7808e", version = "0.1.0" }
++serde_json = { workspace = true }
+ # `wgpu` pulls egui-wgpu's defaults: WebGPU plus the WebGL2 fallback.
+ eframe = { workspace = true, features = ["wgpu", "accesskit", "clipboard"] }
+ rfd = { workspace = true }
+diff --git a/apps/photocraft-web/src/api.rs b/apps/photocraft-web/src/api.rs
+new file mode 100644
+index 0000000..3a89faa
+--- /dev/null
++++ b/apps/photocraft-web/src/api.rs
+@@ -0,0 +1,127 @@
++// Changed by Misty: adds craft-web-api so agents can use PhotoCraft in a Misty tab.
++//! `window.photocraft`: the page command API (`craft-web-api`, storytold/craft-libs#413) over the
++//! app's own control channel, the one the desktop control server drives (`photocraft_ui_egui::control`).
++//!
++//! The crate owns the JavaScript side (`request`, `execute`, `commands`, `docInspect`, `uiInspect`,
++//! `screenshot`, as promises with a timeout). This module is PhotoCraft's part: a [`Request`] that
++//! queues a [`ControlRequest`] for the app, which answers it on its next frame, and waits for the
++//! reply. A call the page gave up on is given up in the app too ([`Dispatch::give_up`]), so the app
++//! never runs it late.
++//!
++//! Two of the crate's method names differ here: `document.inspect` is an engine command (as the MCP
++//! server sends it), and `ui.screenshot` always answers with the PNG inline, so it takes no `data`.
++
++use std::rc::Rc;
++use std::sync::mpsc::{Receiver, TryRecvError, TrySendError, sync_channel};
++
++use craft_web_api::methods::Methods;
++use craft_web_api::page::{PageApi, Request};
++use photocraft_ui_egui::ControlRequest;
++use photocraft_ui_egui::control::Dispatch;
++use serde_json::{Value, json};
++use wasm_bindgen_futures::JsFuture;
++
++/// The app id in `window.<app>`.
++const APP: &str = "photocraft";
++
++/// How often a waiting call looks for the app's reply, in milliseconds (about a frame).
++const POLL_MS: i32 = 16;
++
++/// How many control requests may wait for the app at once. `craft-web-api` already refuses calls past its own
++/// in-flight limit; this bounds the app's queue too, so a flood of calls can't grow it without limit.
++const QUEUE: usize = 64;
++
++/// Put `window.photocraft` on the page and return the queue the app drains each frame (hand it to
++/// `PhotocraftApp::with_control`). An existing `window.photocraft` keeps the functions it already has.
++pub fn install(ctx: egui::Context) -> Receiver<ControlRequest> {
++    let (queue, requests) = sync_channel::<ControlRequest>(QUEUE);
++    let request: Request = Rc::new(move |method, params| {
++        let (method, params) = control_method(method, params);
++        let (control, reply) = ControlRequest::new(method, params);
++        let dispatch = control.dispatch.clone();
++        if let Err(refused) = queue.try_send(control) {
++            let error = match refused {
++                TrySendError::Full(_) => format!("photocraft is busy: {QUEUE} requests are already waiting for the app"),
++                TrySendError::Disconnected(_) => "the app is not running".to_string(),
++            };
++            return Box::pin(async move { json!({"ok": false, "error": error}) });
++        }
++        ctx.request_repaint();
++        let waiting = Waiting { reply, dispatch, answered: false };
++        Box::pin(wait(waiting))
++    });
++    if let Err(e) = Rc::new(PageApi::new(APP, Methods::default(), request)).install() {
++        log::warn!("couldn't install window.{APP}: {e:?}");
++    }
++    requests
++}
++
++/// The control method and params behind one of the crate's methods.
++fn control_method(method: String, mut params: Value) -> (String, Value) {
++    match method.as_str() {
++        "document.inspect" => {
++            let document = params.get("document").or_else(|| params.get("doc")).filter(|v| !v.is_null()).cloned();
++            let params = document.map_or_else(|| json!({}), |document| json!({"document": document}));
++            ("engine.execute".to_string(), json!({"command": "document.inspect", "params": params}))
++        }
++        "ui.screenshot" => {
++            if let Some(object) = params.as_object_mut() {
++                object.remove("data");
++            }
++            (method, params)
++        }
++        _ => (method, params),
++    }
++}
++
++/// A queued control request whose reply has not arrived. Dropping it before the reply (the page's
++/// timeout fired) gives the request up if the app has not started it.
++struct Waiting {
++    reply: Receiver<Value>,
++    dispatch: Dispatch,
++    answered: bool,
++}
++
++impl Drop for Waiting {
++    fn drop(&mut self) {
++        if !self.answered {
++            let _ = self.dispatch.give_up();
++        }
++    }
++}
++
++/// The app's reply, polled about once a frame.
++async fn wait(mut waiting: Waiting) -> Value {
++    loop {
++        match waiting.reply.try_recv() {
++            Ok(reply) => {
++                waiting.answered = true;
++                return reply;
++            }
++            Err(TryRecvError::Empty) => {
++                if !sleep(POLL_MS).await {
++                    return json!({"ok": false, "error": "this page has no timer to wait for the app with"});
++                }
++            }
++            Err(TryRecvError::Disconnected) => {
++                waiting.answered = true;
++                return json!({"ok": false, "error": "the app dropped the request"});
++            }
++        }
++    }
++}
++
++async fn sleep(ms: i32) -> bool {
++    // `false` when this page has no timer to wait with (no window, or the timer is refused): the caller ends the
++    // call with an error instead of going round again at once.
++    let timer = std::cell::Cell::new(false);
++    let promise = js_sys::Promise::new(&mut |resolve, _| {
++        let set = web_sys::window().is_some_and(|w| w.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, ms).is_ok());
++        timer.set(set);
++        if !set {
++            let _ = resolve.call0(&wasm_bindgen::JsValue::UNDEFINED);
++        }
++    });
++    let _ = JsFuture::from(promise).await;
++    timer.get()
++}
+diff --git a/apps/photocraft-web/src/main.rs b/apps/photocraft-web/src/main.rs
+index 6084619..f90cf38 100644
+--- a/apps/photocraft-web/src/main.rs
++++ b/apps/photocraft-web/src/main.rs
+@@ -1,3 +1,4 @@
++// Changed by Misty: adds craft-web-api so agents can use PhotoCraft in a Misty tab.
+ //! PhotoCraft in the browser.
+ //!
+ //! Runs the same [`photocraft_ui_egui::PhotocraftApp`] as the desktop app through eframe's web
+@@ -24,6 +25,9 @@ mod diagnostics;
+ #[cfg(any(target_arch = "wasm32", test))]
+ mod preset_bridge;
+ 
++#[cfg(target_arch = "wasm32")]
++mod api;
++
+ #[cfg(target_arch = "wasm32")]
+ mod indexed_presets;
+ 
+diff --git a/apps/photocraft-web/src/web.rs b/apps/photocraft-web/src/web.rs
+index 5f6b71e..8291174 100644
+--- a/apps/photocraft-web/src/web.rs
++++ b/apps/photocraft-web/src/web.rs
+@@ -1,3 +1,4 @@
++// Changed by Misty: adds craft-web-api so agents can use PhotoCraft in a Misty tab.
+ //! The browser shell: web `Services`, drag-and-drop, and the eframe web runner.
+ 
+ use std::cell::Cell;
+@@ -102,7 +103,8 @@ pub fn start() {
+                     let (session, warnings) = crate::preset_bridge::session(presets.clone());
+                     preset_warnings.extend(warnings);
+                     let drag = listen_drag(&pen_target);
+-                    let mut app = PhotocraftApp::new(session, services(inbox.clone(), place_inbox.clone(), drag_pos_service(pen_target.clone(), drag)));
++                    let mut app = PhotocraftApp::new(session, services(inbox.clone(), place_inbox.clone(), drag_pos_service(pen_target.clone(), drag)))
++                        .with_control(crate::api::install(cc.egui_ctx.clone()));
+                     if !preset_warnings.is_empty() {
+                         photocraft_ui_egui::notices::post(&mut app, i18n::t("Some brush presets could not be loaded"), preset_warnings, true, None);
+                     }

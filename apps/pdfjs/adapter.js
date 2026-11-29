@@ -1,3 +1,7 @@
+import { connect, openDocument } from "@misty/sdk";
+
+var MistySDK = { connect: connect, openDocument: openDocument };
+
 (function () {
   "use strict";
 
@@ -106,13 +110,7 @@
   }
 
   function sdk() {
-    return new Promise(function (resolve) {
-      var check = function () {
-        resolve(window.MistySDK && typeof window.MistySDK.connect === "function" ? window.MistySDK : null);
-      };
-      if (window.MistySDK || document.readyState !== "loading") check();
-      else document.addEventListener("DOMContentLoaded", check, { once: true });
-    });
+    return Promise.resolve(MistySDK);
   }
 
   function start() {
@@ -188,7 +186,28 @@
       name: "read_info",
       description: "Read what PDF is open: its file name, title, number of pages, the page in view, whether it has markup not yet saved, and which page each other person with it open is on.",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      outputSchema: {
+        type: "object",
+        properties: {
+          file: { type: ["string", "null"], description: "The Space file's name." },
+          title: { type: ["string", "null"], description: "The PDF's own title." },
+          pages: { type: "number" },
+          page: { type: "number", description: "The page in view." },
+          unsaved: { type: "boolean", description: "Whether it has markup not yet saved." },
+          people: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { name: { type: "string" }, page: { type: ["number", "null"] } },
+              required: ["name", "page"],
+            },
+          },
+        },
+        required: ["file", "title", "pages", "page", "unsaved", "people"],
+        additionalProperties: false,
+      },
       annotations: { readOnlyHint: true },
+      phrase: "Read the PDF's details",
     },
     {
       name: "read_text",
@@ -202,29 +221,69 @@
         required: ["page"],
         additionalProperties: false,
       },
+      outputSchema: {
+        type: "object",
+        properties: {
+          pages: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { page: { type: "number" }, text: { type: "string" } },
+              required: ["page", "text"],
+            },
+          },
+        },
+        required: ["pages"],
+        additionalProperties: false,
+      },
       annotations: { readOnlyHint: true },
+      phrase: "Read page {page}",
     },
     {
       name: "find",
       description: "Find text in the open PDF: the pages it is on, each with the line around it.",
       inputSchema: {
         type: "object",
-        properties: { text: { type: "string" } },
+        properties: { text: { type: "string", description: "The text to find; case doesn't matter." } },
         required: ["text"],
         additionalProperties: false,
       },
+      outputSchema: {
+        type: "object",
+        properties: {
+          matches: {
+            type: "array",
+            description: "At most 50 matches, in page order.",
+            items: {
+              type: "object",
+              properties: { page: { type: "number" }, line: { type: "string" } },
+              required: ["page", "line"],
+            },
+          },
+        },
+        required: ["matches"],
+        additionalProperties: false,
+      },
       annotations: { readOnlyHint: true },
+      phrase: "Looked for {text}",
     },
     {
       name: "go_to_page",
       description: "Show a page of the open PDF.",
       inputSchema: {
         type: "object",
-        properties: { page: { type: "number" } },
+        properties: { page: { type: "number", description: "The page to show, from 1." } },
         required: ["page"],
         additionalProperties: false,
       },
-      annotations: { readOnlyHint: false },
+      outputSchema: {
+        type: "object",
+        properties: { page: { type: "number", description: "The page now in view." } },
+        required: ["page"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      phrase: "Went to page {page}",
     },
   ];
 
@@ -249,7 +308,7 @@
         var doc = needDocument();
         var first = pageNumber(input.page, doc);
         var last = input.through === undefined ? first : pageNumber(input.through, doc);
-        if (last < first) throw new Error("through comes after page.");
+        if (last < first) throw new Error("through is before page. Give a through that is page or later.");
         last = Math.min(last, first + MAX_PAGES_READ - 1);
         var reads = [];
         for (var number = first; number <= last; number++) {
@@ -264,7 +323,7 @@
       case "find": {
         var searched = needDocument();
         var wanted = typeof input.text === "string" ? input.text.toLowerCase() : "";
-        if (!wanted) throw new Error("Say what text to find.");
+        if (!wanted) throw new Error("Say what text to find, in text.");
         var matches = [];
         var step = function (at) {
           if (at > searched.numPages || matches.length >= MAX_MATCHES) return Promise.resolve({ matches: matches });
@@ -285,7 +344,7 @@
         return { page: viewer.page };
       }
       default:
-        throw new Error("PDF.js has no tool called " + name + ".");
+        throw new Error("PDF.js has no tool called " + name + ". Its tools are read_info, read_text, find and go_to_page.");
     }
   }
 
@@ -297,7 +356,9 @@
         title: tool.title,
         description: tool.description,
         inputSchema: tool.inputSchema,
+        outputSchema: tool.outputSchema,
         annotations: tool.annotations,
+        phrase: tool.phrase,
         execute: function (input, options) { return call(tool.name, input, options || {}); },
       }).catch(function () {});
     });

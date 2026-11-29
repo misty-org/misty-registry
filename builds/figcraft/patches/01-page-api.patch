@@ -1,0 +1,47 @@
+diff --git a/apps/figcraft-web/src/main.rs b/apps/figcraft-web/src/main.rs
+index 59d2e00..f4d6e73 100644
+--- a/apps/figcraft-web/src/main.rs
++++ b/apps/figcraft-web/src/main.rs
+@@ -1,3 +1,4 @@
++// Changed by Misty: installs window.figcraft on every page load, so agents can use FigCraft in a Misty tab.
+ //! FigCraft in the browser.
+ //!
+ //! Runs the same [`figcraft_ui_egui::FigApp`] as the desktop app through eframe's web runner
+@@ -24,8 +25,9 @@
+ //!   instead of downloading them and reports unsaved changes (`host`); with `?save=managed` (or
+ //!   `data-save="managed"`) a document save waits for the page's confirmation (`host_saves`);
+ //!
+-//! URL query flags: `?webgl` forces the WebGL2 backend instead of WebGPU; `?control` installs
+-//! `window.figcraft`, the page's control channel (`api.rs`), which is off without it; `?host=parent`
++//! `window.figcraft`, the page's control channel (`api.rs`), is installed on every page load.
++//!
++//! URL query flags: `?webgl` forces the WebGL2 backend instead of WebGPU; `?host=parent`
+ //! (inside an `<iframe>`) talks to a same-origin parent page instead: it sends the document to open
+ //! and stores what FigCraft saves. `&author=` names the user for comments and board notes in either
+ //! host mode, and `&save=managed` makes document saves wait for the host's `saved`.
+diff --git a/apps/figcraft-web/src/web.rs b/apps/figcraft-web/src/web.rs
+index e25a57c..95e631a 100644
+--- a/apps/figcraft-web/src/web.rs
++++ b/apps/figcraft-web/src/web.rs
+@@ -1,3 +1,4 @@
++// Changed by Misty: installs window.figcraft on every page load, so agents can use FigCraft in a Misty tab.
+ //! The browser shell: web `Services` and the eframe web runner.
+ 
+ use figcraft_engine::Session;
+@@ -93,12 +94,10 @@ pub fn start() {
+                         let link = js_sys::decode_uri_component(link).ok().and_then(|s| s.as_string()).unwrap_or_else(|| link.to_string());
+                         figcraft_ui_egui::live::open_invite(&mut fig, &link);
+                     }
+-                    // `?control`: `window.figcraft`, the page's control channel (crate::api), opt-in.
+-                    if crate::query::control(&query()) {
+-                        crate::api::connect(cc.egui_ctx.clone());
+-                        if let Err(e) = crate::api::install() {
+-                            log::error!("couldn't install window.figcraft: {e:?}");
+-                        }
++                    // `window.figcraft`, the page's control channel (crate::api).
++                    crate::api::connect(cc.egui_ctx.clone());
++                    if let Err(e) = crate::api::install() {
++                        log::error!("couldn't install window.figcraft: {e:?}");
+                     }
+                     // The host's files arrive on the app's own open path (a dropped file's).
+                     if let Some(bridge) = &app_bridge {

@@ -1,0 +1,48 @@
+diff --git a/apps/effectcraft-web/web/index.html b/apps/effectcraft-web/web/index.html
+index 8504900..49d0746 100644
+--- a/apps/effectcraft-web/web/index.html
++++ b/apps/effectcraft-web/web/index.html
+@@ -1,4 +1,5 @@
+ <!doctype html>
++<!-- Changed by Misty: adds docInspect and uiInspect to window.effectcraft so agents can read EffectCraft in a Misty tab. -->
+ <html lang="en">
+ <head>
+   <meta charset="utf-8">
+@@ -46,9 +47,36 @@
+     import init, * as ec from "./effectcraft_web.js";
+     const t0 = performance.now();
+     window.effectcraftLoad = {};
++    const run = (command, params) => ec.request("engine.execute", { command, params: params ?? {} });
++    const sourceText = (node) => {
++      if (!node || typeof node !== "object") return undefined;
++      if (node.match === "sourceText") return node.value;
++      for (const child of node.children ?? []) {
++        const text = sourceText(child);
++        if (text !== undefined) return text;
++      }
++      return undefined;
++    };
++    const docInspect = async () => {
++      const project = await run("project.summary");
++      const compositions = [];
++      for (const item of project.items ?? []) {
++        if (item.type !== "Composition") continue;
++        const comp = await run("comp.info", { comp: item.id });
++        for (const layer of comp.layers ?? []) {
++          if (layer.type !== "Text") continue;
++          const tree = await run("layer.tree", { comp: item.id, layer: layer.id });
++          layer.text = sourceText(tree.properties);
++        }
++        compositions.push(comp);
++      }
++      return { ...project, compositions };
++    };
+     // The agent / test API: the desktop control channel as promises (docs/web.md).
+     window.effectcraft = {
+-      request: (method, params) => ec.request(method, params ?? {}),
++      request: (method, params) => (method === "document.inspect" ? docInspect() : ec.request(method, params ?? {})),
++      docInspect: () => docInspect(),
++      uiInspect: () => ec.request("ui.inspect", {}),
+       execute: (command, params) => ec.request("engine.execute", { command, params: params ?? {} }),
+       commands: () => ec.request("engine.commands", {}),
+       inspect: () => ec.request("ui.inspect", {}),

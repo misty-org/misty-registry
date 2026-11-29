@@ -1,0 +1,9 @@
+{
+  "id": "craft-anything",
+  "name": "Craft Anything",
+  "upstream": "storytold/craft-anything",
+  "ref": "v0.6.1",
+  "commit": "48a9c5a60ff83ff620f98661339be6281a7debc6",
+  "version": "0.6.1-misty.1",
+  "license": "Apache-2.0"
+}

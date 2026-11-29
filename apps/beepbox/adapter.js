@@ -1,3 +1,7 @@
+import { connect, openDocument } from "@misty/sdk";
+
+var MistySDK = { connect: connect, openDocument: openDocument };
+
 (function () {
   "use strict";
 
@@ -40,11 +44,13 @@
     function (event) {
       var target = event.target;
       if (!target || target.tagName !== "SCRIPT" || !/beepbox_editor(\.min)?\.js$/.test(target.src || "")) return;
-      setTimeout(function () {
+      var settle = function () {
         var found = typeof editor !== "undefined" ? editor : null;
         if (found && found.doc) editorReady.resolve(found.doc);
         else editorReady.reject(new Error("BeepBox didn't start."));
-      }, 0);
+      };
+      if (document.readyState !== "loading") settle();
+      else document.addEventListener("DOMContentLoaded", settle, { once: true });
     },
     true,
   );
@@ -89,13 +95,7 @@
   var opened = null;
 
   function sdk() {
-    return new Promise(function (resolve) {
-      var check = function () {
-        resolve(window.MistySDK && typeof window.MistySDK.connect === "function" ? window.MistySDK : null);
-      };
-      if (window.MistySDK || document.readyState !== "loading") check();
-      else document.addEventListener("DOMContentLoaded", check, { once: true });
-    });
+    return Promise.resolve(MistySDK);
   }
 
   function start() {
@@ -181,7 +181,38 @@
         properties: { full: { type: "boolean", description: "Return the whole song as BeepBox JSON." } },
         additionalProperties: false,
       },
+      outputSchema: {
+        type: "object",
+        description: "A summary of the song, or with full the whole song as BeepBox's own JSON (its format, version, scale, key, beatsPerMinute, channels and the rest).",
+        properties: {
+          file: { type: ["string", "null"], description: "The Space file the song is in." },
+          playing: { type: "boolean" },
+          scale: { type: "string" },
+          key: { type: "string" },
+          beats_per_minute: { type: "number" },
+          beats_per_bar: { type: "number" },
+          ticks_per_beat: { type: "number" },
+          intro_bars: { type: "number" },
+          loop_bars: { type: "number" },
+          bars: { type: "number" },
+          channels: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                index: { type: "number" },
+                type: { type: "string" },
+                instruments: { type: "array", items: { type: "string" } },
+                patterns: { type: "number" },
+                sequence: { type: "array", items: { type: "number" } },
+              },
+            },
+          },
+        },
+        additionalProperties: true,
+      },
       annotations: { readOnlyHint: true },
+      phrase: "Read the song",
     },
     {
       name: "write_song",
@@ -192,19 +223,40 @@
         required: ["song"],
         additionalProperties: false,
       },
-      annotations: { readOnlyHint: false },
+      outputSchema: {
+        type: "object",
+        properties: { ok: { type: "boolean", description: "True once the song is replaced." } },
+        required: ["ok"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      phrase: "Wrote the song",
     },
     {
       name: "play",
       description: "Play the song from where the playhead is.",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
-      annotations: { readOnlyHint: false },
+      outputSchema: {
+        type: "object",
+        properties: { playing: { type: "boolean", description: "True: the song is playing." } },
+        required: ["playing"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      phrase: "Played the song",
     },
     {
       name: "pause",
       description: "Pause the song.",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
-      annotations: { readOnlyHint: false },
+      outputSchema: {
+        type: "object",
+        properties: { playing: { type: "boolean", description: "False: the song is paused." } },
+        required: ["playing"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      phrase: "Paused the song",
     },
   ];
 
@@ -216,7 +268,7 @@
         return input.full ? currentJson() : summary();
       case "write_song": {
         var json = object(input.song);
-        if (!Array.isArray(json.channels)) throw new Error("The song needs its channels, as read_song with full returns them.");
+        if (!Array.isArray(json.channels)) throw new Error("The song has no channels. Read it with read_song and full, change that JSON and pass it back whole.");
         var next = normalized(json);
         window.location.hash = next.toBase64String();
         return { ok: true };
@@ -228,7 +280,7 @@
         current.performance.pause();
         return { playing: false };
       default:
-        throw new Error("BeepBox has no tool called " + name + ".");
+        throw new Error("BeepBox has no tool called " + name + ". Its tools are read_song, write_song, play and pause.");
     }
   }
 
@@ -240,7 +292,9 @@
         title: tool.title,
         description: tool.description,
         inputSchema: tool.inputSchema,
+        outputSchema: tool.outputSchema,
         annotations: tool.annotations,
+        phrase: tool.phrase,
         execute: function (input, options) { return call(tool.name, input, options || {}); },
       }).catch(function () {});
     });

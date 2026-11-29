@@ -1,0 +1,9 @@
+{
+  "id": "effectcraft",
+  "name": "EffectCraft",
+  "upstream": "storytold/effectcraft",
+  "ref": "v0.25.1",
+  "commit": "f5ce0dc56803a47ea9e483f400ab1c24426caa50",
+  "version": "0.25.1-misty.1",
+  "license": "MIT OR Apache-2.0"
+}

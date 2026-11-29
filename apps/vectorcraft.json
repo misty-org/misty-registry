@@ -8,6 +8,7 @@
   "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.vectorcraft.png",
   "manifest": {
     "name": "VectorCraft",
+    "brief": "VectorCraft draws vector art like Illustrator: shapes, paths and text on artboards, in layers. The menus are along the top, the Tools panel on the left, the Control bar under the menus and the Layers, Swatches, Appearance and Properties panels on the right. It opens and saves .vectorcraft, SVG and PDF, opens EPS, DXF and images, and exports PNG, JPEG and WebP; a save writes the file back into the Space.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the document (artboards and the layer tree, each node's name, kind, bounds, fill and stroke, and a text's words) and inspect_ui reads the app's state. It may start with no document: run file.new {width, height} first. Common commands: shape.ellipse {x, y, width, height} (a circle when width equals height), shape.rectangle {x, y, width, height, radius?}, text.create {x, y, text, size?, font?, color?}, file.save, document.export {format}. Read the document after a change to check it.",
     "logo": "logo.png",
     "entry": "index.html",
     "opens": [

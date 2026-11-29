@@ -1,13 +1,13 @@
 {
   "id": "lightcraft",
+  "build": true,
   "name": "LightCraft",
   "description": "Open-source photo library and raw developer",
   "maker": "storytold",
-  "upstream": "storytold/lightcraft",
-  "web_asset": "lightcraft-web-{version}.zip",
   "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.lightcraft.png",
   "manifest": {
     "name": "LightCraft",
+    "brief": "LightCraft is a photo library and raw developer like Lightroom: albums of photos, a grid and filmstrip to browse them, and develop controls for exposure, color and detail. Albums are in the library sidebar on the left, the grid in the middle and the Detail and Edit panels on the right. It imports raw files and images and exports JPEG, PNG, TIFF, WebP, AVIF and DNG; an export goes into the Space.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params and inspect_ui reads the app's state (the view, panels, selection and the library search text at app.ui.search). There is no document reader: execute albums.list lists albums with their names, library.state what is shown. Common commands: album.create {name}, album.addPhotos {id, ids}, develop.set {control: \"light.exposure\", value}, app.export {path, format?}. To search the library: execute library.filter {text}, then library.toggleFilters twice, which shows the text in the search box.",
     "logo": "logo.png",
     "entry": "index.html",
     "opens": [
@@ -29,5 +29,5 @@
       "to": "app/snippets"
     }
   ],
-  "strip_top": true
+  "strip_top": false
 }

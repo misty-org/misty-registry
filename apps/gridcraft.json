@@ -8,6 +8,7 @@
   "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.gridcraft.png",
   "manifest": {
     "name": "GridCraft",
+    "brief": "GridCraft is a spreadsheet like Excel: workbooks of sheets with formulas, tables and charts. The ribbon is along the top (Home, Insert, Formulas, Data), with the Name Box and formula bar under it, sheet tabs along the bottom and the File tab as its backstage. It opens and saves XLSX, opens CSV, TSV, ODS and JSON, and exports CSV, HTML and PDF; a save writes the file back into the Space.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the workbook (its sheets with names and used ranges, tables, charts, defined names, selection and active cell, but not cell values) and inspect_ui reads the app's state. Common commands: cell.set {cell: \"B3\", input} where input is text, a number or a formula such as =B1+B2, range.setValues {range, values: [[...]]}, sheet.rename {sheet?, name}, formulas.defineName {name, refersTo}, file.save. To read values, run execute with cell.get {cell} or sheet.read. If no workbook is open, run file.new first.",
     "logo": "logo.png",
     "entry": "index.html",
     "opens": [],

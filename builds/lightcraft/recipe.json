@@ -1,0 +1,9 @@
+{
+  "id": "lightcraft",
+  "name": "LightCraft",
+  "upstream": "storytold/lightcraft",
+  "ref": "v0.22.0",
+  "commit": "84fad67b66816941bd8b35adf86f60ec5155413c",
+  "version": "0.22.0-misty.1",
+  "license": "Apache-2.0"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "filmcraft",
+  "name": "FilmCraft",
+  "upstream": "storytold/filmcraft",
+  "ref": "v0.20.1",
+  "commit": "cedf0c9bd060eb06a977d532402be2097c9ebe42",
+  "version": "0.20.1-misty.1",
+  "license": "MIT OR Apache-2.0"
+}

@@ -21,7 +21,8 @@
     "ship:apps": "node scripts/ship_builds.ts",
     "ship:mirrors": "node scripts/ship_mirrors.ts",
     "mirror:speech": "node scripts/mirror_speech.ts",
-    "ship:blobs": "node scripts/ship_blobs.ts"
+    "ship:blobs": "node scripts/ship_blobs.ts",
+    "tried": "node scripts/tried.ts"
   },
   "devDependencies": {
     "sherpa-onnx-node": "2.0.2"

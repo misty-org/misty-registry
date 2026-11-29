@@ -1,13 +1,13 @@
 {
   "id": "soundcraft",
+  "build": true,
   "name": "SoundCraft",
   "description": "Digital audio recording, editing, and mixing",
   "maker": "storytold",
-  "upstream": "storytold/soundcraft",
-  "web_asset": "soundcraft-web-{version}.zip",
   "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.soundcraft.png",
   "manifest": {
     "name": "SoundCraft",
+    "brief": "SoundCraft records, edits and mixes audio like Pro Tools: a session of audio, MIDI and aux tracks with clips on a timeline, a mixer and automation. The Edit window holds the track list on the left, the timeline in the middle and the clips list on the right, with the Mix window and transport beside it. It opens .scraft sessions, imports WAV, AIFF, FLAC and MIDI from Space files opened in it, saves .scraftz and bounces WAV, AIFF or FLAC into the Space. It does not record in the browser.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the session (tempo, meter and each track's id, name, kind, mixer state and clips) and inspect_ui reads the app's state. Common commands: track.new {name?, kind?: audio, aux, midi or instrument, format?: mono or stereo}, track.rename {track, name}, event.tempo {bpm}, file.bounce_mix {path, format?}, session.new. Read the session after a change to check it.",
     "logo": "logo.png",
     "entry": "index.html",
     "opens": [
@@ -19,30 +19,15 @@
     "permissions": [
       "files"
     ],
-    "mcp": "binary"
+    "mcp": "adapter",
+    "adapter": "misty/adapter.js"
   },
-  "mcp_program": {
-    "program": "soundcraft-cli",
-    "args": [
-      "mcp"
-    ],
-    "read_root_flag": "--automation-read-root",
-    "write_root_flag": "--automation-write-root",
-    "env": {
-      "SOUNDCRAFT_NO_PREFS": "1"
-    },
-    "builds": {
-      "macos-aarch64": "soundcraft-cli-{version}-macos-universal.zip",
-      "macos-x86_64": "soundcraft-cli-{version}-macos-universal.zip",
-      "linux-x86_64": "soundcraft-{version}-linux-x86_64.tar.gz",
-      "linux-aarch64": "soundcraft-{version}-linux-aarch64.tar.gz"
-    }
-  },
+  "adapter_shared": "craft",
   "add_copies": [
     {
       "from": "snippets",
       "to": "app/snippets"
     }
   ],
-  "strip_top": true
+  "strip_top": false
 }

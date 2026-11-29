@@ -1,0 +1,9 @@
+{
+  "id": "designcraft",
+  "name": "DesignCraft",
+  "upstream": "storytold/designcraft",
+  "ref": "v0.22.0",
+  "commit": "d1cedf0989c950dabd1204e6e343b40510f42feb",
+  "version": "0.22.0-misty.1",
+  "license": "Apache-2.0"
+}

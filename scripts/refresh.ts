@@ -127,7 +127,7 @@ async function built(config) {
     ...server,
     add_copies: config.add_copies ?? [],
     strip_top: config.strip_top ?? false,
-    ...adapterOf(config, { local: !BUILDS_URL }),
+    ...(await adapterOf(config, { local: !BUILDS_URL })),
   };
   const problems = entryProblems(entry, { local: !BUILDS_URL });
   if (problems.length) throw new Error(problems.join("\n"));
@@ -147,13 +147,6 @@ async function pin(listed) {
   const asset = releaseAsset(release.assets, name, `${config.upstream} ${tag}`);
   if (!String(asset.digest ?? "").startsWith("sha256:")) throw new Error(`${name} has no checksum from GitHub`);
   const raw = `https://raw.githubusercontent.com/${config.upstream}/${encodeURIComponent(tag)}`;
-  // An app whose MCP server is a program of the maker's: each platform's release archive that holds it, pinned
-  // like the web build. A platform the release has no build for is left out, and the app's tools aren't offered there.
-  let mcpProgram;
-  if (config.mcp_program) {
-    const { builds: names, ...rest } = config.mcp_program;
-    mcpProgram = { ...rest, builds: await releaseBuilds(config.upstream, release, names) };
-  }
   const server = await serverProgramOf(config, config.upstream, release);
   // What the release says it is licensed under: both files is a choice of either.
   const mit = await exists(`${raw}/LICENSE-MIT`);
@@ -185,13 +178,12 @@ async function pin(listed) {
     ...(screenshots.length ? { screenshots } : {}),
     permissions: config.manifest.permissions,
     manifest: versioned(config.manifest, version),
-    ...(mcpProgram ? { mcp_program: mcpProgram } : {}),
     ...server,
     add_copies: config.add_copies ?? [],
     strip_top: config.strip_top ?? false,
     // An adapter written here (`apps/<id>/adapter.js`) gives an app with no tools of its own its MCP tools; Misty
     // writes it beside the maker's release, under `misty/`, and loads it into the running app.
-    ...adapterOf(config),
+    ...(await adapterOf(config)),
   };
   const problems = entryProblems(entry);
   if (problems.length) throw new Error(problems.join("\n"));
@@ -199,7 +191,7 @@ async function pin(listed) {
 }
 
 /** The adapter script of an app whose manifest says `mcp: adapter`, as a file Misty adds to the release. */
-function adapterOf(config, { local = false } = {}) {
+async function adapterOf(config, { local = false } = {}) {
   if (config.manifest?.mcp !== "adapter") return {};
   const path = config.manifest.adapter;
   if (typeof path !== "string" || !path.startsWith("misty/")) throw new Error(`${config.id}: an adapter goes under misty/`);
@@ -208,7 +200,7 @@ function adapterOf(config, { local = false } = {}) {
   if (shared !== null && !/^[a-z][a-z0-9-]*$/.test(shared)) throw new Error(`${config.id}: adapter_shared names a file in adapters/`);
   const file = shared ? join(root, "adapters", `${shared}.js`) : join(root, folder, config.id, "adapter.js");
   if (!existsSync(file)) throw new Error(`${config.id}: ${shared ? `adapters/${shared}.js` : `${folder}/${config.id}/adapter.js`} is missing`);
-  return { add_files: [{ path, ...scriptFile(file, { local }) }] };
+  return { add_files: [{ path, ...(await scriptFile(file, { local })) }] };
 }
 
 const previous = pinnedApps();

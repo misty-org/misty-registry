@@ -7,7 +7,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { INDEX_SCHEMA, minified, pinnedApps } from "./index.ts";
+import { INDEX_SCHEMA, minified, pinnedApps, readTried, untried } from "./index.ts";
 import { CATEGORIES, dedupe, LISTINGS } from "./kinds.ts";
 import { makerLogin, pluginProblems, skillProblems, templateProblems } from "./lib.ts";
 
@@ -71,6 +71,22 @@ const sha256 = (text: string) => createHash("sha256").update(text).digest("hex")
 /** How many of each category's first entries a kind's top shard carries, for the shelves of its page. */
 export const TOP_PER_CATEGORY = 12;
 
+export function listedApps({ includeUntried = false } = {}) {
+  const tried = readTried();
+  const leftOut: { id: string; reason: string }[] = [];
+  const apps = pinnedApps().filter((app) => {
+    const reason = untried(app.id, tried);
+    if (reason && !includeUntried) leftOut.push({ id: app.id, reason });
+    return includeUntried || !reason;
+  });
+  if (!apps.length && leftOut.length) {
+    throw new Error(
+      "No app has been tried yet, so the index would list no apps. Try them in Misty, mark each with npm run tried <id> and commit tried.json, or pass --include-untried for local work.",
+    );
+  }
+  return { apps, leftOut };
+}
+
 const byRank = (a: any, b: any) => (b.rank ?? 0) - (a.rank ?? 0) || a.id.localeCompare(b.id);
 
 /**
@@ -81,7 +97,7 @@ const byRank = (a: any, b: any) => (b.rank ?? 0) - (a.rank ?? 0) || a.id.localeC
  * or searches it. A shard is named by its own checksum so it never changes under its name, and is checked against
  * the root, which is what the signature covers.
  */
-export function built() {
+export function built({ includeUntried = false } = {}) {
   const shards: Record<string, string> = {};
   const shard = (name: string, body: unknown) => {
     const text = minified(body);
@@ -92,6 +108,7 @@ export function built() {
   };
   const bundles = made("bundles.json");
   const images = made("images.json");
+  const { apps, leftOut } = listedApps({ includeUntried });
   const mirrors: Record<string, string> = made("speech_mirrors.json")?.mirrors ?? {};
   const mirrored = (entry: any) =>
     mirrors[entry.package?.sha256] ? { ...entry, package: { ...entry.package, mirror: mirrors[entry.package.sha256] } } : entry;
@@ -114,7 +131,7 @@ export function built() {
     schema: INDEX_SCHEMA,
     sections: {
       categories: section("categories", CATEGORIES.map(([id, name]) => ({ id, name }))),
-      apps: section("apps", pinnedApps().map((app) => appWithBlobs(app, images))),
+      apps: section("apps", apps.map((app) => appWithBlobs(app, images))),
       engines: section("engines", entries("engines")),
       speech: section("speech", {
         hearing: entries("speech/hearing").map(mirrored),
@@ -124,7 +141,7 @@ export function built() {
     },
     listings,
   };
-  return { root, shards };
+  return { root, shards, leftOut };
 }
 
 /** Writes the index where it is served from: site/index.min.json and site/index/. */
@@ -141,7 +158,8 @@ export function write(document = built(), stamp: Record<string, unknown> = {}) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const document = built();
+  const document = built({ includeUntried: process.argv.includes("--include-untried") });
+  for (const { id, reason } of document.leftOut) console.log(`${id}: left out of the index, ${reason}`);
   write(document);
   const sizes = Object.entries(document.root.listings).map(([kind, one]: [string, any]) => `${one.count} ${kind}`);
   const biggest = Math.max(...Object.values(document.shards).map((text) => Buffer.byteLength(text)));

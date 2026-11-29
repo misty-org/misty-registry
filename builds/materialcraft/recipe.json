@@ -1,0 +1,9 @@
+{
+  "id": "materialcraft",
+  "name": "MaterialCraft",
+  "upstream": "storytold/materialcraft",
+  "ref": "v0.4.1",
+  "commit": "65f7bfd3e5f40d695d03162285879f0f8079ff6c",
+  "version": "0.4.1-misty.1",
+  "license": "MIT OR Apache-2.0"
+}

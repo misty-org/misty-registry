@@ -8,6 +8,7 @@
   "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.wordcraft.png",
   "manifest": {
     "name": "WordCraft",
+    "brief": "WordCraft writes documents like Word: paragraphs with styles, lists, tables, pictures, comments and tracked changes, on pages. The ribbon is along the top (Home, Insert, Layout, References, Review, View) with the File backstage, and the Styles and Navigation panes beside the page. It opens and saves .docx, .odt, .rtf, .html, .md and .txt and exports PDF; a save writes the file back into the Space.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the document (its blocks, each with its style, text and list, the selection, pages and words) and inspect_ui reads the app's state. Text goes in at the caret: caret.docStart or caret.docEnd moves it, text.insert {text} types, text.newParagraph starts a paragraph, para.style {style: \"Heading 1\"} sets a style, para.bullets and para.numbering make lists. For a heading at the start: caret.docStart, text.insert, text.newParagraph, caret.docStart, then para.style. file.save saves.",
     "logo": "logo.png",
     "entry": "index.html",
     "opens": [],

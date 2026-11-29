@@ -1,0 +1,162 @@
+diff --git a/apps/texturecraft-web/Cargo.toml b/apps/texturecraft-web/Cargo.toml
+index e551276..725829c 100644
+--- a/apps/texturecraft-web/Cargo.toml
++++ b/apps/texturecraft-web/Cargo.toml
+@@ -1,3 +1,4 @@
++# Changed by Misty: adds craft-web-api so agents can use TextureCraft in a Misty tab.
+ [package]
+ name = "texturecraft-web"
+ description = "TextureCraft in the browser (eframe web runner, WebGPU with WebGL2 fallback)"
+@@ -19,6 +20,9 @@ texturecraft-ui-egui = { workspace = true }
+ log = { workspace = true }
+ 
+ [target.'cfg(target_arch = "wasm32")'.dependencies]
++# The page command API (storytold/craft-libs#413): window.texturecraft over the control channel.
++craft-web-api = { git = "https://github.com/storytold/craft-libs", rev = "2bfc45c49378effb801c6433758fb5aaa5d7808e", version = "0.1.0" }
++serde_json = { workspace = true }
+ # `wgpu` pulls egui-wgpu's defaults: WebGPU plus the WebGL2 fallback.
+ eframe = { workspace = true, features = ["default_fonts", "wgpu", "accesskit", "persistence"] }
+ wasm-bindgen = "0.2"
+diff --git a/apps/texturecraft-web/src/api.rs b/apps/texturecraft-web/src/api.rs
+new file mode 100644
+index 0000000..9ded687
+--- /dev/null
++++ b/apps/texturecraft-web/src/api.rs
+@@ -0,0 +1,102 @@
++// Changed by Misty: adds craft-web-api so agents can use TextureCraft in a Misty tab.
++//! `window.texturecraft`: the page command API (`craft-web-api`, storytold/craft-libs#413) over the
++//! app's own control channel, the one the desktop control server drives (`crates/ui-egui/src/control.rs`).
++//!
++//! The crate owns the JavaScript side (`request`, `execute`, `commands`, `docInspect`, `uiInspect`,
++//! `screenshot`, as promises with a timeout). This module is TextureCraft's part: a [`Request`] that
++//! queues a [`ControlRequest`] for the app, which answers it on its next frame, and waits for the
++//! reply. The suite's shared method names (`engine.commands`, `engine.execute`, `document.inspect`)
++//! become TextureCraft's own (`command.list`, `command.run`, `session.inspect`); every other method
++//! goes to the app as it is.
++
++use std::rc::Rc;
++use std::sync::mpsc::{Receiver, TryRecvError, TrySendError, sync_channel};
++
++use craft_web_api::methods::Methods;
++use craft_web_api::page::{PageApi, Request};
++use eframe::egui;
++use serde_json::{Value, json};
++use texturecraft_ui_egui::ControlRequest;
++use wasm_bindgen_futures::JsFuture;
++
++/// The app id in `window.<app>`.
++const APP: &str = "texturecraft";
++
++/// How often a waiting call looks for the app's reply, in milliseconds (about a frame).
++const POLL_MS: i32 = 16;
++
++/// How many control requests may wait for the app at once. `craft-web-api` already refuses calls past its own
++/// in-flight limit; this bounds the app's queue too, so a flood of calls can't grow it without limit.
++const QUEUE: usize = 64;
++
++/// Put `window.texturecraft` on the page and return the queue the app drains each frame (set it as
++/// `TextureCraftApp::control`). An existing `window.texturecraft` keeps the functions it already has.
++pub fn install(ctx: egui::Context) -> Receiver<ControlRequest> {
++    let (queue, requests) = sync_channel::<ControlRequest>(QUEUE);
++    let request: Request = Rc::new(move |method, params| {
++        let (method, params) = native(method, params);
++        let (control, reply) = ControlRequest::new(method, params);
++        if let Err(refused) = queue.try_send(control) {
++            let error = match refused {
++                TrySendError::Full(_) => format!("texturecraft is busy: {QUEUE} requests are already waiting for the app"),
++                TrySendError::Disconnected(_) => "the app is not running".to_string(),
++            };
++            return Box::pin(async move { json!({"ok": false, "error": error}) });
++        }
++        ctx.request_repaint();
++        Box::pin(wait(reply))
++    });
++    if let Err(e) = Rc::new(PageApi::new(APP, Methods::default(), request)).install() {
++        log::warn!("couldn't install window.{APP}: {e:?}");
++    }
++    requests
++}
++
++/// A shared method as TextureCraft's control channel names it: `engine.commands {search}` is
++/// `command.list {filter}`, `engine.execute {command, params}` is `command.run {id, params}` and
++/// `document.inspect` is `session.inspect`.
++fn native(method: String, params: Value) -> (String, Value) {
++    match method.as_str() {
++        "engine.commands" => {
++            let filter = params.get("search").or_else(|| params.get("filter")).cloned();
++            ("command.list".to_string(), filter.map_or_else(|| json!({}), |f| json!({"filter": f})))
++        }
++        "engine.execute" => {
++            let id = params.get("command").or_else(|| params.get("id")).cloned().unwrap_or(Value::Null);
++            let args = params.get("params").cloned().unwrap_or(Value::Null);
++            ("command.run".to_string(), json!({"id": id, "params": args}))
++        }
++        "document.inspect" => ("session.inspect".to_string(), params),
++        _ => (method, params),
++    }
++}
++
++/// The app's reply, polled about once a frame.
++async fn wait(reply: Receiver<Value>) -> Value {
++    loop {
++        match reply.try_recv() {
++            Ok(reply) => return reply,
++            Err(TryRecvError::Empty) => {
++                if !sleep(POLL_MS).await {
++                    return json!({"ok": false, "error": "this page has no timer to wait for the app with"});
++                }
++            }
++            Err(TryRecvError::Disconnected) => return json!({"ok": false, "error": "the app dropped the request"}),
++        }
++    }
++}
++
++async fn sleep(ms: i32) -> bool {
++    // `false` when this page has no timer to wait with (no window, or the timer is refused): the caller ends the
++    // call with an error instead of going round again at once.
++    let timer = std::cell::Cell::new(false);
++    let promise = js_sys::Promise::new(&mut |resolve, _| {
++        let set = web_sys::window().is_some_and(|w| w.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, ms).is_ok());
++        timer.set(set);
++        if !set {
++            let _ = resolve.call0(&wasm_bindgen::JsValue::UNDEFINED);
++        }
++    });
++    let _ = JsFuture::from(promise).await;
++    timer.get()
++}
+diff --git a/apps/texturecraft-web/src/main.rs b/apps/texturecraft-web/src/main.rs
+index cd4045c..7257e57 100644
+--- a/apps/texturecraft-web/src/main.rs
++++ b/apps/texturecraft-web/src/main.rs
+@@ -1,3 +1,4 @@
++// Changed by Misty: adds craft-web-api so agents can use TextureCraft in a Misty tab.
+ //! TextureCraft in the browser.
+ //!
+ //! Runs the same [`texturecraft_ui_egui::TextureCraftApp`] as the desktop app through eframe's web
+@@ -12,6 +13,8 @@
+ #![forbid(unsafe_code)]
+ #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
+ 
++#[cfg(target_arch = "wasm32")]
++mod api;
+ #[cfg(target_arch = "wasm32")]
+ mod web;
+ 
+diff --git a/apps/texturecraft-web/src/web.rs b/apps/texturecraft-web/src/web.rs
+index bc1372a..5d3af41 100644
+--- a/apps/texturecraft-web/src/web.rs
++++ b/apps/texturecraft-web/src/web.rs
+@@ -1,3 +1,4 @@
++// Changed by Misty: adds craft-web-api so agents can use TextureCraft in a Misty tab.
+ //! The eframe web runner: canvas lookup, backend selection, the loading screen's startup steps,
+ //! browser shortcuts the app takes over, the unsaved-changes guard on close, and startup errors
+ //! shown in the page.
+@@ -56,6 +57,7 @@ async fn run(canvas: web_sys::HtmlCanvasElement) -> Result<(), String> {
+             options,
+             Box::new(|cc| {
+                 let mut app = TextureCraftApp::new(cc, session);
++                app.control = Some(crate::api::install(cc.egui_ctx.clone()));
+                 app.ui.windows.start = app.ui.prefs.start_window;
+                 if let Some(rs) = &cc.wgpu_render_state {
+                     let backend = rs.adapter.get_info().backend;

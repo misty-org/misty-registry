@@ -19,18 +19,13 @@ address and never a website (a website opens in Misty's browser):
   new zip under a new name.
 
 **The repository holds no app and no binary.** The registry hosts every app's zip, the ones it builds and an
-unchanged copy of each maker's release, served beside the signed registry and never committed. A program an app's MCP
-server runs (`mcp_program`) is still the maker's own release asset, downloaded from the maker.
+unchanged copy of each maker's release, served beside the signed registry and never committed.
 
 - `apps/<id>.json`: what we say about an app: its name, the maker's repository, which release asset is its web build,
   where its icon is and, optionally, how it renders (`icon_render`: `color` as drawn, the default; `theme` for a
   one-color icon that follows the theme; `plate-dark` or `plate-light` where it would disappear on one theme, by
   `@misty/ui`'s marks rules), optionally where its `banner` (a wide picture for Explore's featured card and the top of its
   details) and `screenshots` (up to 8) are, all paths in the maker's repository, and the wrapper Misty adds.
-  An app whose MCP server is a program of its maker's (`manifest.mcp` is `binary`) adds `mcp_program`: the program's
-  file name, its arguments, the maker's flags that keep it to a read and a write folder, any variables the maker
-  documents for running headless, and which release archive holds it per platform. Refresh pins each archive like
-  the web build; Misty takes only that one file out of it and runs it confined to a chat's folder.
   An app that works through a local server of its maker's (`manifest.server` is `true`) adds `server_program`: the
   program's file name, its arguments (`{port}`, `{data}` and `{parent}` stand for the port Misty picks, the app's
   data folder and Misty's own process, which the server ends with), the line its log prints once it serves
@@ -41,7 +36,11 @@ server runs (`mcp_program`) is still the maker's own release asset, downloaded f
 - `builds/<id>/`: how the registry builds an app, as small text files: `recipe.json` (the upstream repository, the
   exact commit, its version and license, the folders a sparse checkout needs, and `sdk`, the `misty-sdk` commit
   an app built on it uses), `build.sh` (run in the checkout with `OUT` to fill), `patches/*.patch` applied before
-  it, and the app's `adapter.js`. `npm run build:apps [id]` builds each into `work/builds/` (gitignored) with its
+  it, and the app's `adapter.js`. A recipe may pin a commit of the maker's own source while their latest release lacks
+  what agents need, and a patch only exposes what the app already has so agents can drive it (such as the Craft
+  apps' `craft-web-api` over their own control channel): it never changes how the app looks or behaves, every file it
+  touches says it was changed, and it is dropped once the maker's release has what it adds. A patch that no longer
+  applies fails the build, so nothing ships half-patched. There are no forks. `npm run build:apps [id]` builds each into `work/builds/` (gitignored) with its
   checksum; the zip keeps the upstream's `LICENSE`, and `NOTICE` credits it.
 - `.github/workflows/publish.yml`: on every push to `main`, once the checks pass, builds each recipe whose zip
   isn't in the bucket yet and uploads it (`scripts/ship_builds.ts`), pins the hosted zips and commits the pins,
@@ -49,11 +48,16 @@ server runs (`mcp_program`) is still the maker's own release asset, downloaded f
   isn't in the bucket yet (`scripts/ship_mirrors.ts`): it downloads the pin's `source`, keeps it only if it is the
   file the pin's checksum names, and uploads it once under a name made of that checksum, never replaced. Nobody
   uploads a zip by hand.
-- Adapters (`adapters/*.js`, `apps/<id>/*.js`, `builds/<id>/adapter.js`) are never copied into the registry. An entry
-  names each by its checksum, `{ url, sha256, size }` at `registry.mistysys.com/files/<sha256>.js`; publish uploads
-  them (`scripts/ship_files.ts`), and Misty fetches one when it installs the app, checks it and
-  keeps it. The checks fail when a pin names a script no file here has: run refresh for that app.
-- `pins.json`: each app's pin, written by `scripts/refresh.ts`; the index's `apps` come from it. A built app is pinned there once its zip is hosted
+- Adapters (`adapters/*.js`, `apps/<id>/*.js`, `builds/<id>/adapter.js`) import `@misty/sdk` like any module, and
+  `scripts/adapters.ts` bundles each one with the SDK into the one script Misty loads, minified, with esbuild from
+  that SDK's own lockfile. The SDK is the misty-sdk commit `adapters/sdk.json` names; a local build
+  (`work/apps.local.json`) bundles with the misty-sdk checkout beside this one instead, when there is one. The
+  bundles are never copied into the registry. An entry names each by its checksum, `{ url, sha256, size }` at
+  `registry.mistysys.com/files/<sha256>.js`; publish uploads them (`scripts/ship_files.ts`), and Misty fetches one
+  when it installs the app, checks it and keeps it. The checks fail when a pin names a script no adapter here
+  bundles to: run refresh for that app.
+- `pins.json`: each app's pin, written by `scripts/refresh.ts`; the index's `apps` come from it, those tried at the
+  version they are pinned to (`tried.json`, below). A built app is pinned there once its zip is hosted
   (`REGISTRY_BUILDS_URL`); a local build's pin, with a `file:` address, goes to `work/apps.local.json` instead. A
   debug build of Misty started with `MISTY_LOCAL_APPS` set to that file lists those apps over its registry and
   installs them from `work/builds/` only; a release build ignores both.
@@ -154,6 +158,7 @@ from their repositories.
 
 ```bash
 npm run check      # validates the registry
+npm run tried <id>  # marks an app as tried in Misty, at the version it is pinned to
 npm run refresh    # re-pins (GITHUB_TOKEN avoids the anonymous rate limit)
 ```
 
@@ -172,15 +177,33 @@ Anyone can submit an app, or an integration for one, as a pull request here:
    and the `manifest` Misty writes around the release: `entry`, `logo`, `opens`, `permissions` (`files`,
    `chat.post`, `rooms`, `members`), `platforms` (`macos`, `windows`, `linux`; none means all), `network` (the
    hosts it may reach, `{ "host": "api.example.com", "paid": true }` for one that spends money), `own_origin`,
-   `inline_scripts`, `shim`. In `web_asset`, `{version}` is the release's version and `*` stands for any part of a
+   `inline_scripts`, `eval_scripts` (only for an app whose own code builds functions from strings, such as a
+   bundled parser), `shim`. In `web_asset`, `{version}` is the release's version and `*` stands for any part of a
    name the maker changes each release (a commit, a version spelled `4_2_2`), as long as one asset matches; an
    `entry` may hold `{version}` too, for a release whose page is named after it.
-2. Optionally an integration: `mcp` (`frame` for the maker's in-page server, `program` with `mcp_program` for their
-   native CLI, or `adapter` with `adapter` naming a script under `apps/<id>/` that Misty loads into the running app),
+2. Optionally an integration: `mcp` (`frame` for the maker's in-page server, or `adapter` with `adapter` naming a script under `apps/<id>/` that Misty loads into the running app),
    and `collab: "room"` when the app ties its state to the Space's live document (`@misty/sdk`'s `room()`), or
-   `collab: "adapter"` when the adapter does that for an app that can't, with Misty's copy of `@misty/sdk`
-   (`window.MistySDK`) loaded before it.
-3. Run `npm run refresh <id>` and `npm run check`. Licenses must be OSI-approved; source-available ones aren't taken.
+   `collab: "adapter"` when the adapter does that for an app that can't. An adapter imports `@misty/sdk` like any
+   module.
+3. Run `npm run refresh <id>` and `npm run check`, then try it in Misty (below). Licenses must be OSI-approved;
+   source-available ones aren't taken.
+
+## Trying an app
+
+An app is listed only once agents can use it, and a maintainer has seen them do it: they install it in a development
+Misty, open it in a Space, and ask an agent on each of the four engines (Claude Code, Codex, Antigravity and Grok)
+to do what its brief says people ask for most, watching each run in the tab. A built app's patches applying to its
+pinned source is part of building it, so a patch that no longer applies fails the build.
+
+- `npm run tried <id...>` marks each app in `tried.json`, committed, with the version it was tried at: the local
+  build's in `work/apps.local.json`, else the pin's.
+- Moving an app's pin to another version leaves it out until it is tried again and marked at the new version.
+- `npm run build` and `npm run publish:sign` leave out every app that hasn't been tried at its pinned version and
+  say why; `-- --include-untried` keeps them, for local work only. When that would leave out every app they stop
+  instead of publishing an index with no apps.
+- `manifest.brief` is the app's brief for agents, at most 2000 characters: what the app is for, where its main
+  controls are, the files it opens and saves, and how to do the few things people ask most with its tools. Misty hands
+  it to agents with the app's tools.
 
 ## Speech models and engines
 
@@ -211,10 +234,12 @@ The registry works the way Homebrew's does. This repository is where entries are
 nobody's Misty reads it.
 
 1. A change lands by pull request, after `ci.yml` checks it. `refresh.yml` opens one each day for the makers' new
-   releases.
-2. On every merge, `publish.yml` stamps `index.min.json` with the time it was published, signs its exact bytes with
-   the registry's key (Ed25519) into `index.min.json.sig` (`{ kid, alg, signature }`) and puts both on the registry's
-   address, `https://registry.mistysys.com/index.min.json`.
+   releases. A maintainer tries each moved app in Misty before it merges, and marks it in `tried.json` in the same
+   pull request.
+2. On every merge, `publish.yml` builds the index from the apps tried at their pinned versions, stamps
+   `index.min.json` with the time it was published, signs its exact bytes with the registry's key (Ed25519) into
+   `index.min.json.sig` (`{ kid, alg, signature }`) and puts both on the registry's address,
+   `https://registry.mistysys.com/index.min.json`.
 3. Misty fetches that file when it starts, if its copy is more than a day old, asking only for a newer one. It
    checks its signature against the keys it carries and that it is no older than what it has, then keeps it in
    `misty.db`. A file that fails either check is dropped and the last good one stays.

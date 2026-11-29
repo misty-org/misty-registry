@@ -18,7 +18,7 @@ jobs:
       - run: node scripts/refresh.ts
         env:
           GITHUB_TOKEN: ${{ github.token }}
-      - run: npm run build
+      - run: npm run build -- --include-untried
       - run: npm run check
       - name: List the pin changes
         run: |

@@ -1,0 +1,9 @@
+{
+  "id": "photocraft",
+  "name": "PhotoCraft",
+  "upstream": "storytold/photocraft",
+  "ref": "v0.23.1",
+  "commit": "45066c48292e92229ada3459a83453439514c83d",
+  "version": "0.23.1-misty.1",
+  "license": "MIT OR Apache-2.0"
+}

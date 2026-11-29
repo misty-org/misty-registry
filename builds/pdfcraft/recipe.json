@@ -1,0 +1,9 @@
+{
+  "id": "pdfcraft",
+  "name": "PdfCraft",
+  "upstream": "storytold/pdfcraft",
+  "ref": "v0.22.0",
+  "commit": "ac140f809d554981a5276d748e6193fcf4d4bdfa",
+  "version": "0.22.0-misty.1",
+  "license": "MIT OR Apache-2.0"
+}
