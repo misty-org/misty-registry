@@ -38,15 +38,7 @@
         "adapter": "misty/adapter.js"
       },
       "add_copies": [],
-      "strip_top": true,
-      "add_files": [
-        {
-          "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/3cb485a82271a6df1817a19bd9bf73287024f1612be4e0280d43c73534c5f2bf.js",
-          "sha256": "3cb485a82271a6df1817a19bd9bf73287024f1612be4e0280d43c73534c5f2bf",
-          "size": 190478
-        }
-      ]
+      "strip_top": true
     },
     {
       "id": "cadcraft",
@@ -86,15 +78,7 @@
           "to": "app/snippets"
         }
       ],
-      "strip_top": true,
-      "add_files": [
-        {
-          "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/24fafb511907ee8920c8c351c67c1f79e91d7c879608dc4d0c9ae21d03e52f13.js",
-          "sha256": "24fafb511907ee8920c8c351c67c1f79e91d7c879608dc4d0c9ae21d03e52f13",
-          "size": 197575
-        }
-      ]
+      "strip_top": true
     },
     {
       "id": "craft-anything",
@@ -133,15 +117,7 @@
           "to": "app/snippets"
         }
       ],
-      "strip_top": true,
-      "add_files": [
-        {
-          "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/24fafb511907ee8920c8c351c67c1f79e91d7c879608dc4d0c9ae21d03e52f13.js",
-          "sha256": "24fafb511907ee8920c8c351c67c1f79e91d7c879608dc4d0c9ae21d03e52f13",
-          "size": 197575
-        }
-      ]
+      "strip_top": true
     },
     {
       "id": "cyberchef",
@@ -173,15 +149,7 @@
         "adapter": "misty/adapter.js"
       },
       "add_copies": [],
-      "strip_top": false,
-      "add_files": [
-        {
-          "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/c4074948fb8e5b148fabf85175560fcd489059e72beab5a5175d9c088836ca2d.js",
-          "sha256": "c4074948fb8e5b148fabf85175560fcd489059e72beab5a5175d9c088836ca2d",
-          "size": 189672
-        }
-      ]
+      "strip_top": false
     },
     {
       "id": "deckcraft",
@@ -221,15 +189,7 @@
           "to": "app/snippets"
         }
       ],
-      "strip_top": true,
-      "add_files": [
-        {
-          "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/24fafb511907ee8920c8c351c67c1f79e91d7c879608dc4d0c9ae21d03e52f13.js",
-          "sha256": "24fafb511907ee8920c8c351c67c1f79e91d7c879608dc4d0c9ae21d03e52f13",
-          "size": 197575
-        }
-      ]
+      "strip_top": true
     },
     {
       "id": "designcraft",
@@ -268,15 +228,7 @@
           "to": "app/snippets"
         }
       ],
-      "strip_top": true,
-      "add_files": [
-        {
-          "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/24fafb511907ee8920c8c351c67c1f79e91d7c879608dc4d0c9ae21d03e52f13.js",
-          "sha256": "24fafb511907ee8920c8c351c67c1f79e91d7c879608dc4d0c9ae21d03e52f13",
-          "size": 197575
-        }
-      ]
+      "strip_top": true
     },
     {
       "id": "drawio",
@@ -319,15 +271,7 @@
         "collab": "adapter"
       },
       "add_copies": [],
-      "strip_top": false,
-      "add_files": [
-        {
-          "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/f2448e9372518f1ce9fc49360b67ebb49f4008c9da0cbc6e2973689641f9b9ba.js",
-          "sha256": "f2448e9372518f1ce9fc49360b67ebb49f4008c9da0cbc6e2973689641f9b9ba",
-          "size": 224649
-        }
-      ]
+      "strip_top": false
     },
     {
       "id": "effectcraft",
@@ -368,15 +312,7 @@
           "to": "app/snippets"
         }
       ],
-      "strip_top": true,
-      "add_files": [
-        {
-          "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/24fafb511907ee8920c8c351c67c1f79e91d7c879608dc4d0c9ae21d03e52f13.js",
-          "sha256": "24fafb511907ee8920c8c351c67c1f79e91d7c879608dc4d0c9ae21d03e52f13",
-          "size": 197575
-        }
-      ]
+      "strip_top": true
     },
     {
       "id": "excalidraw",
@@ -455,15 +391,7 @@
           "to": "app/snippets"
         }
       ],
-      "strip_top": true,
-      "add_files": [
-        {
-          "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/24fafb511907ee8920c8c351c67c1f79e91d7c879608dc4d0c9ae21d03e52f13.js",
-          "sha256": "24fafb511907ee8920c8c351c67c1f79e91d7c879608dc4d0c9ae21d03e52f13",
-          "size": 197575
-        }
-      ]
+      "strip_top": true
     },
     {
       "id": "filmcraft",
@@ -504,15 +432,7 @@
           "to": "app/snippets"
         }
       ],
-      "strip_top": true,
-      "add_files": [
-        {
-          "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/24fafb511907ee8920c8c351c67c1f79e91d7c879608dc4d0c9ae21d03e52f13.js",
-          "sha256": "24fafb511907ee8920c8c351c67c1f79e91d7c879608dc4d0c9ae21d03e52f13",
-          "size": 197575
-        }
-      ]
+      "strip_top": true
     },
     {
       "id": "gridcraft",
@@ -552,15 +472,7 @@
           "to": "app/snippets"
         }
       ],
-      "strip_top": true,
-      "add_files": [
-        {
-          "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/24fafb511907ee8920c8c351c67c1f79e91d7c879608dc4d0c9ae21d03e52f13.js",
-          "sha256": "24fafb511907ee8920c8c351c67c1f79e91d7c879608dc4d0c9ae21d03e52f13",
-          "size": 197575
-        }
-      ]
+      "strip_top": true
     },
     {
       "id": "lightcraft",
@@ -601,15 +513,7 @@
           "to": "app/snippets"
         }
       ],
-      "strip_top": true,
-      "add_files": [
-        {
-          "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/24fafb511907ee8920c8c351c67c1f79e91d7c879608dc4d0c9ae21d03e52f13.js",
-          "sha256": "24fafb511907ee8920c8c351c67c1f79e91d7c879608dc4d0c9ae21d03e52f13",
-          "size": 197575
-        }
-      ]
+      "strip_top": true
     },
     {
       "id": "materialcraft",
@@ -648,15 +552,7 @@
           "to": "app/snippets"
         }
       ],
-      "strip_top": true,
-      "add_files": [
-        {
-          "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/24fafb511907ee8920c8c351c67c1f79e91d7c879608dc4d0c9ae21d03e52f13.js",
-          "sha256": "24fafb511907ee8920c8c351c67c1f79e91d7c879608dc4d0c9ae21d03e52f13",
-          "size": 197575
-        }
-      ]
+      "strip_top": true
     },
     {
       "id": "mermaid-live-editor",
@@ -698,15 +594,7 @@
         "collab": "adapter"
       },
       "add_copies": [],
-      "strip_top": false,
-      "add_files": [
-        {
-          "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/b9cfa4aaff4e0bdeb74e2d28c583535be5b2229e8a0372972a27e456926ef234.js",
-          "sha256": "b9cfa4aaff4e0bdeb74e2d28c583535be5b2229e8a0372972a27e456926ef234",
-          "size": 203571
-        }
-      ]
+      "strip_top": false
     },
     {
       "id": "pdfcraft",
@@ -747,15 +635,7 @@
           "to": "app/snippets"
         }
       ],
-      "strip_top": true,
-      "add_files": [
-        {
-          "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/24fafb511907ee8920c8c351c67c1f79e91d7c879608dc4d0c9ae21d03e52f13.js",
-          "sha256": "24fafb511907ee8920c8c351c67c1f79e91d7c879608dc4d0c9ae21d03e52f13",
-          "size": 197575
-        }
-      ]
+      "strip_top": true
     },
     {
       "id": "pdfjs",
@@ -797,15 +677,7 @@
         "collab": "adapter"
       },
       "add_copies": [],
-      "strip_top": false,
-      "add_files": [
-        {
-          "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/d5f5c2a5b5f9f21dc73838d5fe66223d7cc94a5be03b21a33d2ddfc617563276.js",
-          "sha256": "d5f5c2a5b5f9f21dc73838d5fe66223d7cc94a5be03b21a33d2ddfc617563276",
-          "size": 191728
-        }
-      ]
+      "strip_top": false
     },
     {
       "id": "photocraft",
@@ -847,15 +719,7 @@
           "to": "app/snippets"
         }
       ],
-      "strip_top": true,
-      "add_files": [
-        {
-          "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/24fafb511907ee8920c8c351c67c1f79e91d7c879608dc4d0c9ae21d03e52f13.js",
-          "sha256": "24fafb511907ee8920c8c351c67c1f79e91d7c879608dc4d0c9ae21d03e52f13",
-          "size": 197575
-        }
-      ]
+      "strip_top": true
     },
     {
       "id": "soundcraft",
@@ -935,15 +799,7 @@
           "to": "app/snippets"
         }
       ],
-      "strip_top": true,
-      "add_files": [
-        {
-          "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/24fafb511907ee8920c8c351c67c1f79e91d7c879608dc4d0c9ae21d03e52f13.js",
-          "sha256": "24fafb511907ee8920c8c351c67c1f79e91d7c879608dc4d0c9ae21d03e52f13",
-          "size": 197575
-        }
-      ]
+      "strip_top": true
     },
     {
       "id": "threejs-editor",
@@ -988,15 +844,7 @@
         "collab": "adapter"
       },
       "add_copies": [],
-      "strip_top": false,
-      "add_files": [
-        {
-          "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/830ae0f278aa28746d7aed930ac03831c4a29c19bb00a34da97f1bc552fd1914.js",
-          "sha256": "830ae0f278aa28746d7aed930ac03831c4a29c19bb00a34da97f1bc552fd1914",
-          "size": 205068
-        }
-      ]
+      "strip_top": false
     },
     {
       "id": "vectorcraft",
@@ -1038,15 +886,7 @@
           "to": "app/snippets"
         }
       ],
-      "strip_top": true,
-      "add_files": [
-        {
-          "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/24fafb511907ee8920c8c351c67c1f79e91d7c879608dc4d0c9ae21d03e52f13.js",
-          "sha256": "24fafb511907ee8920c8c351c67c1f79e91d7c879608dc4d0c9ae21d03e52f13",
-          "size": 197575
-        }
-      ]
+      "strip_top": true
     },
     {
       "id": "voicebox",
@@ -1146,15 +986,7 @@
           "to": "app/snippets"
         }
       ],
-      "strip_top": true,
-      "add_files": [
-        {
-          "path": "misty/adapter.js",
-          "url": "https://registry.mistysys.com/files/24fafb511907ee8920c8c351c67c1f79e91d7c879608dc4d0c9ae21d03e52f13.js",
-          "sha256": "24fafb511907ee8920c8c351c67c1f79e91d7c879608dc4d0c9ae21d03e52f13",
-          "size": 197575
-        }
-      ]
+      "strip_top": true
     }
   ]
 }

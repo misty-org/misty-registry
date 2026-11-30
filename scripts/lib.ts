@@ -14,6 +14,7 @@ export const LICENSES = new Set([
   "LGPL-3.0", "LPPL-1.3c", "MIT", "MIT-0", "MPL-2.0", "MS-PL", "MS-RL", "MulanPSL-2.0", "NCSA", "OFL-1.1", "OSL-3.0",
   "PostgreSQL", "UPL-1.0", "Unlicense", "Zlib", "MIT OR Apache-2.0",
 ]);
+export const BUILT_LICENSES = new Set(["MIT", "Apache-2.0", "MIT OR Apache-2.0"]);
 export const PERMISSIONS = new Set(["files", "chat.post", "rooms", "members"]);
 /** The most a maker's release may be, as Misty's installer allows. */
 export const MAX_ZIP_BYTES = 256 * 1024 * 1024;
@@ -164,7 +165,7 @@ export function entryProblems(app, { local = false } = {}) {
   // mirror of the maker's own release, whose address (`source`) is kept so the copy can be checked against it.
   if (app?.built) {
     need(/^[0-9a-f]{40}$/.test(app?.commit ?? ""), "a built app names the upstream commit it was built from");
-    need(app?.license === "MIT" || app?.license === "Apache-2.0", "a built app is MIT or Apache-2.0");
+    need(BUILT_LICENSES.has(app?.license), "a built app is MIT, Apache-2.0 or MIT OR Apache-2.0");
     need(
       typeof app?.url === "string" &&
         (app.url.startsWith(BUILDS_ORIGIN) || (local && app.url.startsWith("file:///"))) &&
@@ -275,16 +276,28 @@ export const MODEL_LICENSES = new Set(["Apache-2.0", "MIT", "CC-BY-4.0", "CC0-1.
 export const HEARING_FAMILIES = new Set(["nemo_transducer", "qwen3_asr", "whisper", "moonshine", "omnilingual_ctc"]);
 /** Where every speech package comes from: sherpa-onnx's own conversions of the makers' models. */
 const MODEL_RELEASES = "https://github.com/k2-fsa/sherpa-onnx/releases/download/";
-/** The most one speech package may be. */
+/** A file in a Hugging Face repository pinned at one full commit, which never changes under its address. */
+const HUGGING_FACE = /^https:\/\/huggingface\.co\/[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9][A-Za-z0-9._-]*\/resolve\/[0-9a-f]{40}\/([^?#]+)$/;
+/** The most one speech or model package may be. */
 export const MAX_MODEL_BYTES = 2 * 1024 * 1024 * 1024;
 const LANGUAGE = /^(?:[a-z]{2,3}|\*)$/;
 const FILE_ROLES = /^[a-z_]{1,32}$/;
 
-function packageProblems(entry, need) {
-  const pkg = entry?.package;
-  need(pkg && typeof pkg === "object", "needs its package");
-  if (!pkg || typeof pkg !== "object") return;
-  need(typeof pkg.url === "string" && pkg.url.startsWith(MODEL_RELEASES), "package url must be a sherpa-onnx release asset");
+const fromHuggingFace = (url) => typeof url === "string" && HUGGING_FACE.test(url) && safePath(HUGGING_FACE.exec(url)[1]);
+
+function packageProblems(entry, need, { huggingFace = false } = {}) {
+  onePackageProblems(entry?.package, need, huggingFace);
+}
+
+function onePackageProblems(pkg, need, huggingFace) {
+  need(pkg && typeof pkg === "object" && !Array.isArray(pkg), "needs its package");
+  if (!pkg || typeof pkg !== "object" || Array.isArray(pkg)) return;
+  need(
+    typeof pkg.url === "string" && (pkg.url.startsWith(MODEL_RELEASES) || (huggingFace && fromHuggingFace(pkg.url))),
+    huggingFace
+      ? "package url must be a sherpa-onnx release asset or a Hugging Face file pinned at a full commit"
+      : "package url must be a sherpa-onnx release asset",
+  );
   need(typeof pkg.sha256 === "string" && SHA256.test(pkg.sha256), "package sha256 must be 64 lowercase hex digits");
   need(Number.isInteger(pkg.size) && pkg.size > 0 && pkg.size <= MAX_MODEL_BYTES, "package size must be its bytes, within the limit");
   need(pkg.kind === "tar.bz2" || pkg.kind === "file", "package kind must be tar.bz2 or file");
@@ -336,6 +349,158 @@ export function speechProblems(entry, group) {
   return problems;
 }
 
+/** How a recipe pools a model's output: averaged over the real tokens, the first token, or the model's pooled output. */
+const POOLINGS = new Set(["mean", "first", "pooled"]);
+const TEXT_KEYS = new Set(["model", "query_prefix", "passage_prefix", "max_tokens", "pad_to_max", "attend_padding", "output", "pooling"]);
+const PICTURE_KEYS = new Set(["model", "input", "output", "pooling", "size", "mean", "std"]);
+const isTriple = (value, positive) =>
+  Array.isArray(value) && value.length === 3 && value.every((one) => typeof one === "number" && (!positive || one > 0));
+
+/**
+ * Problems with a model's `recipe`, which tells `misty-models` (misty's `src-tauri/features/models/runtime`) how to run
+ * it, so a new model needs no new Misty: `text` (which file, query and passage prefixes, most tokens, padding, which
+ * output and how to pool it), `picture` (which file, input and output names, pooling, and size, mean and std when its
+ * `preprocessor` doesn't say), and `label`, the phrase a picture's labels are written into (`{}` for the label).
+ */
+function recipeProblems(recipe, files, tasks, need) {
+  const shaped = recipe && typeof recipe === "object" && !Array.isArray(recipe);
+  need(shaped, "needs its recipe");
+  if (!shaped) return;
+  need(
+    Object.keys(recipe).every((key) => ["text", "picture", "label", "faces", "caption"].includes(key)),
+    "a recipe holds only text, picture, label, faces and caption",
+  );
+  const roles = new Set(Object.keys(files ?? {}));
+  const text = recipe.text;
+  if (text !== undefined) {
+    need(Object.keys(text).every((key) => TEXT_KEYS.has(key)), `recipe.text holds only ${[...TEXT_KEYS].join(", ")}`);
+    need(roles.has(text.model ?? "model"), "recipe.text.model must name one of its files' roles");
+    need(text.max_tokens === undefined || (Number.isInteger(text.max_tokens) && text.max_tokens > 0 && text.max_tokens <= 8192), "recipe.text.max_tokens is 1 to 8192");
+    need(text.pooling === undefined || POOLINGS.has(text.pooling), "recipe.text.pooling is mean, first or pooled");
+    for (const key of ["query_prefix", "passage_prefix", "output"]) {
+      need(text[key] === undefined || typeof text[key] === "string", `recipe.text.${key} is text`);
+    }
+    for (const key of ["pad_to_max", "attend_padding"]) {
+      need(text[key] === undefined || typeof text[key] === "boolean", `recipe.text.${key} is true or false`);
+    }
+  }
+  const picture = recipe.picture;
+  if (picture !== undefined) {
+    need(Object.keys(picture).every((key) => PICTURE_KEYS.has(key)), `recipe.picture holds only ${[...PICTURE_KEYS].join(", ")}`);
+    need(roles.has(picture.model ?? "model"), "recipe.picture.model must name one of its files' roles");
+    need(picture.pooling === undefined || POOLINGS.has(picture.pooling), "recipe.picture.pooling is mean, first or pooled");
+    need(picture.size === undefined || (Number.isInteger(picture.size) && picture.size >= 16 && picture.size <= 1024), "recipe.picture.size is 16 to 1024");
+    need(picture.mean === undefined || isTriple(picture.mean, false), "recipe.picture.mean is three numbers");
+    need(picture.std === undefined || isTriple(picture.std, true), "recipe.picture.std is three numbers above 0");
+  }
+  need(recipe.label === undefined || (typeof recipe.label === "string" && recipe.label.includes("{}")), "recipe.label holds {} where the label goes");
+  const has = (task) => Array.isArray(tasks) && tasks.includes(task);
+  need(has("embed-text") === (text !== undefined), "a model embeds text exactly when its recipe has text");
+  need(has("embed-picture") === (picture !== undefined), "a model embeds pictures exactly when its recipe has picture");
+  need(has("label") === (recipe.label !== undefined), "a model labels pictures exactly when its recipe has a label");
+  need(has("faces") === (recipe.faces !== undefined), "a model finds faces exactly when its recipe has faces");
+  need(has("caption") === (recipe.caption !== undefined), "a model describes pictures exactly when its recipe has caption");
+  for (const [part, roles] of [["faces", ["detector", "recognizer"]], ["caption", ["encoder", "decoder"]]]) {
+    const kept = recipe[part];
+    if (kept === undefined) continue;
+    need(kept && typeof kept === "object", `recipe.${part} is an object`);
+    for (const role of roles) {
+      const named = kept?.[role] ?? (role === "recognizer" ? "model" : role);
+      need(roles.length === 0 || (files && typeof files[named] === "string"), `recipe.${part}.${role} must name one of its files' roles`);
+    }
+  }
+  if (recipe.caption !== undefined) {
+    need(Number.isInteger(recipe.caption.start_token) && Number.isInteger(recipe.caption.end_token), "recipe.caption names its start_token and end_token");
+  }
+  need(recipe.label === undefined || (text !== undefined && picture !== undefined), "labels need both text and picture in the recipe");
+}
+/** What a text or picture model is used for: search by meaning, photo search, and naming what a picture shows. */
+export const MODEL_TASKS = new Set(["embed-text", "embed-picture", "label", "faces", "caption"]);
+/** The kinds of model Misty lists, each by the task that makes it that kind. */
+export const MODEL_GROUPS = { text: "embed-text", picture: "embed-picture", faces: "faces", captions: "caption" };
+/** The licenses a text or picture model may carry, of those a speech model may. */
+const ONE_MODEL_LICENSES = new Set([...MODEL_LICENSES].filter((license) => license === "MIT" || license === "Apache-2.0"));
+const fileName = (url) => (typeof url === "string" ? url.split("/").pop() : undefined);
+
+/**
+ * Problems with one optional on-device model (`text` or `picture`), as sentences. Its package is one file, one
+ * archive, or a list of files (a Hugging Face repository's at one commit); each of its `files` is a path inside the
+ * archive, or the name of one of the files. Every model names its `model`, `tokenizer` and `config`; a picture model
+ * also its `text_model`, which embeds what is searched for in the pictures' space.
+ */
+export function modelProblems(entry, group) {
+  const problems = [];
+  const need = (ok, text) => ok || problems.push(`models/${group}/${entry?.id ?? "?"}: ${text}`);
+  need(group in MODEL_GROUPS, `models/${group} isn't a kind Misty lists`);
+  need(typeof entry?.id === "string" && ID.test(entry.id), "id must be lowercase letters, digits and hyphens");
+  need(typeof entry?.name === "string" && entry.name.trim() !== "", "needs a name");
+  need(typeof entry?.maker === "string" && entry.maker.trim() !== "", "needs its maker, who is credited");
+  need(typeof entry?.source === "string" && entry.source.startsWith("https://"), "needs the maker's page");
+  need(
+    typeof entry?.license === "string" && entry.license.split(" AND ").every((one) => ONE_MODEL_LICENSES.has(one)),
+    `license ${JSON.stringify(entry?.license)} isn't an open one Misty may carry`,
+  );
+  need(entry?.family === undefined, "a text or picture model has a recipe, not a family");
+  recipeProblems(entry?.recipe, entry?.files, entry?.tasks, need);
+  need(
+    Array.isArray(entry?.tasks) && entry.tasks.length > 0 && entry.tasks.every((task) => MODEL_TASKS.has(task)) &&
+      new Set(entry.tasks).size === entry.tasks.length,
+    "tasks must be embed-text, embed-picture, label, faces or caption, each once",
+  );
+  need(
+    !Array.isArray(entry?.tasks) || entry.tasks.includes(MODEL_GROUPS[group]),
+    `a ${group} model does ${MODEL_GROUPS[group]}`,
+  );
+  const pkg = entry?.package;
+  if (Array.isArray(pkg)) {
+    need(pkg.length > 0, "needs its package");
+    for (const one of pkg) {
+      onePackageProblems(one, need, true);
+      need(one?.kind === "file", "a list of packages is a list of files");
+    }
+    const names = pkg.map((one) => fileName(one?.url));
+    need(new Set(names).size === names.length, "each file in the package has a name of its own");
+    const used = new Set(Object.values(entry?.files ?? {}));
+    for (const [role, path] of Object.entries(entry?.files ?? {})) {
+      need(names.includes(path), `file ${role} must name one of the package's files`);
+    }
+    need(names.every((name) => used.has(name)), "every file in the package is one of its files");
+  } else {
+    packageProblems(entry, need, { huggingFace: true });
+    if (pkg?.kind === "file") {
+      need(Object.values(entry?.files ?? {}).every((path) => path === fileName(pkg.url)), "a one-file package's files name that file");
+    }
+  }
+  filesProblems(entry, need);
+  const files = entry?.files ?? {};
+  const recipe = entry?.recipe ?? {};
+  const runs = [
+    ...[recipe.text, recipe.picture].filter(Boolean).map((part) => part.model ?? "model"),
+    ...(recipe.faces ? [recipe.faces.detector ?? "detector", recipe.faces.recognizer ?? "model"] : []),
+    ...(recipe.caption ? [recipe.caption.encoder ?? "encoder", recipe.caption.decoder ?? "decoder"] : []),
+  ];
+  const configured = recipe.text || recipe.picture || recipe.caption;
+  const tokenized = recipe.text || recipe.caption;
+  for (const role of [...(configured ? ["config"] : []), ...(tokenized ? ["tokenizer"] : []), ...runs]) {
+    need(typeof files[role] === "string", `needs its ${role} file`);
+  }
+  for (const role of runs) {
+    need(typeof files[role] !== "string" || files[role].endsWith(".onnx"), `its ${role} is an .onnx file`);
+  }
+  need(
+    group === "captions" || (Number.isInteger(entry?.dimensions) && entry.dimensions > 0),
+    "dimensions must be the length of what it embeds",
+  );
+  need(
+    Array.isArray(entry?.languages) && entry.languages.length > 0 && entry.languages.every((code) => LANGUAGE.test(code)),
+    "languages must be language codes, or * for any",
+  );
+  need(Number.isInteger(entry?.disk_mb) && entry.disk_mb > 0, "disk_mb must be its size unpacked");
+  need(Number.isInteger(entry?.memory_mb) && entry.memory_mb > 0, "memory_mb must be what it takes to run");
+  need(typeof entry?.description === "string" && entry.description.length > 0 && entry.description.length <= 80, "needs a short description");
+  return problems;
+}
+
 export const ENGINE_ROUTES = new Set(["maker-build", "npm", "script", "none"]);
 const NPM = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/;
 
@@ -354,6 +519,55 @@ export function engineProblems(entry) {
   need(install?.windows === undefined || install.windows === "npm", "install.windows may only say npm");
   const allowed = new Set(["id", "name", "maker", "source", "install"]);
   need(Object.keys(entry ?? {}).every((key) => allowed.has(key)), "an engine entry says only how it installs and where it comes from");
+  return problems;
+}
+
+/** The platforms a tool may have a build for: the ones Misty runs on, Windows included. */
+export const TOOL_PLATFORMS = new Set([...PLATFORMS, "windows-x86_64", "windows-aarch64"]);
+/** The most one tool's release asset may be. */
+export const MAX_TOOL_BYTES = 256 * 1024 * 1024;
+const GITHUB_REPO = /^https:\/\/github\.com\/[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+/**
+ * Problems with one tool entry: a command-line program Misty runs for the person (the GitHub CLI, Git on Windows,
+ * ffmpeg), pinned to one release of its maker with a build per platform, each the maker's own `.zip` or `.tar.gz`
+ * release asset with its sha256 and size, and `bin`, the program's path inside it, or the program itself as the
+ * release asset, with `bin` its file name.
+ */
+export function toolProblems(entry) {
+  const problems = [];
+  const need = (ok, text) => ok || problems.push(`tools/${entry?.id ?? "?"}: ${text}`);
+  need(typeof entry?.id === "string" && ID.test(entry.id), "id must be lowercase letters, digits and hyphens");
+  need(typeof entry?.name === "string" && entry.name.trim() !== "", "needs a name");
+  need(typeof entry?.maker === "string" && entry.maker.trim() !== "", "needs its maker, who is credited");
+  need(typeof entry?.source === "string" && GITHUB_REPO.test(entry.source), "source must be the maker's GitHub repository");
+  need(LICENSES.has(entry?.license), `license ${JSON.stringify(entry?.license)} isn't an open one Misty may carry`);
+  need(entry?.description === undefined || (typeof entry.description === "string" && entry.description.length <= 300), "description must be a short line");
+  need(typeof entry?.version === "string" && VERSION.test(entry.version), "version must be the release it is pinned to");
+  const builds = Object.entries(entry?.platforms ?? {});
+  need(builds.length > 0, "needs a build for at least one platform");
+  for (const [platform, build] of builds as [string, any][]) {
+    need(TOOL_PLATFORMS.has(platform), `platform ${platform} isn't one Misty runs on`);
+    need(
+      typeof build?.url === "string" &&
+        typeof entry?.source === "string" &&
+        build.url.startsWith(`${entry.source}/releases/download/`) &&
+        (build.url.endsWith(".zip") || build.url.endsWith(".tar.gz") || build.url.split("/").pop() === build.bin),
+      `${platform} must be the maker's own .zip or .tar.gz release asset, or the program itself named as its bin`,
+    );
+    need(
+      !platform.startsWith("linux-") ||
+        (typeof build?.url === "string" && (build.url.endsWith(".tar.gz") || build.url.split("/").pop() === build.bin)),
+      `${platform} must be a .tar.gz, which Linux's own tar unpacks, or the program itself`,
+    );
+    need(typeof build?.sha256 === "string" && SHA256.test(build.sha256), `${platform} sha256 must be 64 lowercase hex digits`);
+    need(Number.isInteger(build?.size) && build.size > 0 && build.size <= MAX_TOOL_BYTES, `${platform} size must be its bytes, within the limit`);
+    need(safePath(build?.bin), `${platform} bin must be the program's path inside the archive`);
+    need(!platform.startsWith("windows-") || (typeof build?.bin === "string" && build.bin.endsWith(".exe")), `${platform} bin must be an .exe`);
+    need(Object.keys(build ?? {}).every((key) => ["url", "sha256", "size", "bin"].includes(key)), `${platform} says only its url, sha256, size and bin`);
+  }
+  const allowed = new Set(["id", "name", "maker", "source", "license", "description", "version", "platforms"]);
+  need(Object.keys(entry ?? {}).every((key) => allowed.has(key)), "a tool entry says only what it is, its release and its builds");
   return problems;
 }
 

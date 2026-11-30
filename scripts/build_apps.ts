@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { ID, LICENSES, VERSION } from "./lib.ts";
+import { BUILT_LICENSES, ID, LICENSES, VERSION } from "./lib.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const builds = join(root, "builds");
@@ -25,7 +25,7 @@ export function recipeOf(id) {
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(recipe.upstream ?? "")) problems.push("upstream must be owner/name");
   if (!COMMIT.test(recipe.commit ?? "")) problems.push("commit must be the full commit the build is pinned to");
   if (!VERSION.test(recipe.version ?? "")) problems.push("version must be one folder name");
-  if (!LICENSES.has(recipe.license) || !["MIT", "Apache-2.0", "MIT OR Apache-2.0"].includes(recipe.license)) {
+  if (!LICENSES.has(recipe.license) || !BUILT_LICENSES.has(recipe.license)) {
     problems.push("license must be MIT or Apache-2.0");
   }
   if (recipe.paths !== undefined && !(Array.isArray(recipe.paths) && recipe.paths.every((path) => typeof path === "string"))) {

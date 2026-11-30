@@ -1,24 +1,21 @@
 // CI: the registry is what every Misty installs from, so every entry must be complete and safe before it can land.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { built } from "./build.ts";
-import { referencedScripts, scriptSources } from "./files.ts";
+import { withAdapters } from "./files.ts";
 import { pinnedApps, readTried } from "./index.ts";
 import { MOST_ROOT_BYTES, MOST_SHARD_BYTES } from "./kinds.ts";
-import { briefProblems, engineProblems, entryProblems, mcpProblems, ignoreProblems, pluginProblems, policyProblems, skillProblems, sourceConfigProblems, speechProblems, templateProblems } from "./lib.ts";
+import { briefProblems, engineProblems, entryProblems, mcpProblems, ignoreProblems, modelProblems, pluginProblems, policyProblems, skillProblems, sourceConfigProblems, speechProblems, templateProblems, toolProblems } from "./lib.ts";
 
 const root = new URL("../", import.meta.url);
-const pins = { apps: pinnedApps() };
-const problems: string[] = [];
+const current = await withAdapters(pinnedApps());
+const pins = { apps: current.apps };
+const problems: string[] = [...current.problems];
 if (!Array.isArray(pins.apps)) problems.push("index.min.json: apps must be a list");
 const seen = new Set();
 for (const app of pins.apps ?? []) {
   problems.push(...entryProblems(app));
   if (seen.has(app.id)) problems.push(`${app.id}: listed twice`);
   seen.add(app.id);
-}
-const sources = await scriptSources();
-for (const file of referencedScripts(pins.apps ?? [])) {
-  if (!sources.has(file.sha256)) problems.push(`${file.id}: no script here has the checksum its pin names; run refresh for it`);
 }
 // Every app that is described here is pinned, and nothing is pinned that isn't.
 // An app's own folder (`apps/<id>/`) holds its adapter; only `apps/<id>.json` describes an app.
@@ -51,6 +48,7 @@ for (const id of described) {
         ? `adapters/${config.adapter_shared}.js`
         : `${config.build ? "builds" : "apps"}/${id}/adapter.js`
       : undefined;
+  if (adapterPath && !existsSync(new URL(adapterPath, root))) problems.push(`${id}: ${adapterPath} is missing`);
   const pagePath = config.build && typeof manifest.entry === "string" && !manifest.entry.split("/").includes("..") ? `builds/${id}/app/${manifest.entry}` : undefined;
   problems.push(
     ...policyProblems(id, manifest, {
@@ -77,10 +75,31 @@ for (const group of ["hearing", "support"]) {
     speechIds.add(entry.id);
   }
 }
+// Text and picture models: each entry fit to ship, every id once across them.
+const modelIds = new Set();
+for (const group of ["text", "picture", "faces", "captions"]) {
+  const folder = new URL(`models/${group}/`, root);
+  if (!existsSync(folder)) continue;
+  for (const name of readdirSync(folder).filter((file) => file.endsWith(".json"))) {
+    const entry = JSON.parse(readFileSync(new URL(name, folder), "utf8"));
+    problems.push(...modelProblems(entry, group));
+    if (`${entry.id}.json` !== name) problems.push(`models/${group}/${name}: its file is named after its id`);
+    if (modelIds.has(entry.id)) problems.push(`models/${group}/${entry.id}: listed twice`);
+    modelIds.add(entry.id);
+  }
+}
 for (const name of readdirSync(new URL("engines/", root)).filter((file) => file.endsWith(".json"))) {
   const entry = JSON.parse(readFileSync(new URL(`engines/${name}`, root), "utf8"));
   problems.push(...engineProblems(entry));
   if (`${entry.id}.json` !== name) problems.push(`engines/${name}: its file is named after its id`);
+}
+const toolIds = new Set();
+for (const name of readdirSync(new URL("tools/", root)).filter((file) => file.endsWith(".json"))) {
+  const entry = JSON.parse(readFileSync(new URL(`tools/${name}`, root), "utf8"));
+  problems.push(...toolProblems(entry));
+  if (`${entry.id}.json` !== name) problems.push(`tools/${name}: its file is named after its id`);
+  if (toolIds.has(entry.id)) problems.push(`tools/${entry.id}: listed twice`);
+  toolIds.add(entry.id);
 }
 const ignoreIds = new Set();
 for (const name of readdirSync(new URL("ignore/", root)).filter((file) => file.endsWith(".json"))) {
@@ -127,7 +146,7 @@ for (const name of list("sources")) {
   sourceIds.add(source.id);
 }
 // The index builds, and no part of it has grown past what is read whole: a part that has is split further.
-const index = built({ includeUntried: true });
+const index = built({ includeUntried: true, apps: pins.apps });
 if (Buffer.byteLength(JSON.stringify(index.root)) > MOST_ROOT_BYTES) problems.push("index.min.json: the root is past its size; move a part into a shard");
 for (const [path, text] of Object.entries(index.shards)) {
   if (Buffer.byteLength(text) > MOST_SHARD_BYTES) problems.push(`${path}: a shard is past its size; split the listing`);
@@ -147,5 +166,5 @@ if (problems.length) {
   process.exit(1);
 }
 console.log(
-  `index.min.json: ${seen.size} app(s), ${counts.plugins.ids.size} plugin(s), ${counts.skills.ids.size} skill(s) and ${counts.templates.ids.size} agent template(s) and ${counts.mcps.ids.size} MCP server(s) by hand, and ${sourceIds.size} source(s), ${speechIds.size} speech model(s), ${ignoreIds.size} ignore template(s) valid.`,
+  `index.min.json: ${seen.size} app(s), ${counts.plugins.ids.size} plugin(s), ${counts.skills.ids.size} skill(s) and ${counts.templates.ids.size} agent template(s) and ${counts.mcps.ids.size} MCP server(s) by hand, and ${sourceIds.size} source(s), ${speechIds.size} speech model(s), ${modelIds.size} text and picture model(s), ${toolIds.size} tool(s), ${ignoreIds.size} ignore template(s) valid.`,
 );

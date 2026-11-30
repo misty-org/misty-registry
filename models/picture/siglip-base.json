@@ -1,0 +1,75 @@
+{
+  "id": "siglip-base",
+  "name": "SigLIP Base",
+  "maker": "Google",
+  "source": "https://huggingface.co/google/siglip-base-patch16-224",
+  "license": "Apache-2.0",
+  "description": "Finds photos by what they show, from words in English",
+  "tasks": [
+    "embed-text",
+    "embed-picture",
+    "label"
+  ],
+  "recipe": {
+    "text": {
+      "model": "text_model",
+      "max_tokens": 64,
+      "pad_to_max": true,
+      "attend_padding": true,
+      "output": "pooler_output",
+      "pooling": "pooled"
+    },
+    "picture": {
+      "model": "model",
+      "input": "pixel_values",
+      "output": "pooler_output",
+      "pooling": "pooled"
+    },
+    "label": "a photo of a {}."
+  },
+  "package": [
+    {
+      "url": "https://huggingface.co/Xenova/siglip-base-patch16-224/resolve/4649052661e53c7000355844105f8a1792088239/onnx/vision_model.onnx",
+      "sha256": "f89d41bac7f4d4b87e010a467d93f98689d708916ed22f5a07f96fdfa26f475f",
+      "size": 371819850,
+      "kind": "file"
+    },
+    {
+      "url": "https://huggingface.co/Xenova/siglip-base-patch16-224/resolve/4649052661e53c7000355844105f8a1792088239/onnx/text_model_quantized.onnx",
+      "sha256": "ad0329b1f35acc66d8953ff2559ce358da8eb0a7011794cf951523d63a4dbce2",
+      "size": 111475220,
+      "kind": "file"
+    },
+    {
+      "url": "https://huggingface.co/Xenova/siglip-base-patch16-224/resolve/4649052661e53c7000355844105f8a1792088239/tokenizer.json",
+      "sha256": "4a17c975210be5ab4c36b47d8dae4eefb866dbfb1e676e394aad85dc30a3ae08",
+      "size": 2398744,
+      "kind": "file"
+    },
+    {
+      "url": "https://huggingface.co/Xenova/siglip-base-patch16-224/resolve/4649052661e53c7000355844105f8a1792088239/config.json",
+      "sha256": "e6de71291f181b0b81adc93098787bb4597a79dc18f59737feda8f41671fb6a2",
+      "size": 457,
+      "kind": "file"
+    },
+    {
+      "url": "https://huggingface.co/Xenova/siglip-base-patch16-224/resolve/4649052661e53c7000355844105f8a1792088239/preprocessor_config.json",
+      "sha256": "21ee046a8a52a65e5f9c177bf840bfb39ea66c9c54cf2760630efd58e0a3ec80",
+      "size": 368,
+      "kind": "file"
+    }
+  ],
+  "files": {
+    "model": "vision_model.onnx",
+    "text_model": "text_model_quantized.onnx",
+    "tokenizer": "tokenizer.json",
+    "config": "config.json",
+    "preprocessor": "preprocessor_config.json"
+  },
+  "dimensions": 768,
+  "languages": [
+    "en"
+  ],
+  "disk_mb": 486,
+  "memory_mb": 1000
+}

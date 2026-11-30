@@ -70,7 +70,7 @@ jobs:
         run: node scripts/mirror_images.ts --jobs 8
       - name: Upload the blobs that aren't hosted yet
         run: node scripts/ship_blobs.ts
-      - name: Copy each speech model into the blobs
+      - name: Copy each speech, text and picture model into the blobs
         run: node scripts/mirror_speech.ts
       - name: Keep what this run made of the blobs
         uses: actions/cache/save@v6

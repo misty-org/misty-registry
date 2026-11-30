@@ -12,8 +12,8 @@ address and never a website (a website opens in Misty's browser):
   from one place. Misty downloads it when the person installs the app, checks it against the pinned checksum (the
   maker's own, so the copy can't differ from the release), and adds a small wrapper around it (`manifest`,
   `add_copies`, `strip_top`); the maker's files are not changed.
-- **A web build the registry makes** (`build: true`): for an MIT or Apache-2.0 app whose maker publishes no web
-  build, a recipe here builds it from one pinned upstream commit, and the registry hosts the zip it makes at
+- **A web build the registry makes** (`build: true`): for an MIT or Apache-2.0 app (or one under both) whose
+  maker publishes no web build, a recipe here builds it from one pinned upstream commit, and the registry hosts the zip it makes at
   `registry.mistysys.com/apps/`, pinned by its checksum like any other. A zip is uploaded once and never
   replaced: its name carries the recipe's version and a fingerprint of its files, so any change to a recipe is a
   new zip under a new name.
@@ -52,10 +52,12 @@ unchanged copy of each maker's release, served beside the signed registry and ne
   `scripts/adapters.ts` bundles each one with the SDK into the one script Misty loads, minified, with esbuild from
   that SDK's own lockfile. The SDK is the misty-sdk commit `adapters/sdk.json` names; a local build
   (`work/apps.local.json`) bundles with the misty-sdk checkout beside this one instead, when there is one. The
-  bundles are never copied into the registry. An entry names each by its checksum, `{ url, sha256, size }` at
+  bundles are never copied into the registry, and never pinned: they are this repository's own code, so the index
+  works out each one's checksum from the code here every time it is built (`scripts/files.ts`), and changing an
+  adapter or `adapters/sdk.json` needs no new pin. The index names each by its checksum, `{ url, sha256, size }` at
   `registry.mistysys.com/files/<sha256>.js`; publish uploads them (`scripts/ship_files.ts`), and Misty fetches one
-  when it installs the app, checks it and keeps it. The checks fail when a pin names a script no adapter here
-  bundles to: run refresh for that app.
+  when it installs the app, checks it and keeps it. A built app's adapter is `builds/<id>/adapter.js`, any other's
+  `apps/<id>/adapter.js`; the checks fail when the one an app needs is missing.
 - `pins.json`: each app's pin, written by `scripts/refresh.ts`; the index's `apps` come from it, those tried at the
   version they are pinned to (`tried.json`, below). A built app is pinned there once its zip is hosted
   (`REGISTRY_BUILDS_URL`); a local build's pin, with a `file:` address, goes to `work/apps.local.json` instead. A
@@ -68,7 +70,7 @@ unchanged copy of each maker's release, served beside the signed registry and ne
 
 `index.min.json` is the one file Misty starts from, and it holds nothing but pointers, so it stays small however
 much is listed. Each pointer is a **shard**'s path with its checksum and size: one per section Misty reads whole at
-launch (`sections.categories`, `apps`, `engines`, `speech`, `ignore`, at `index/sections/<name>.<checksum>.json`), and
+launch (`sections.categories`, `apps`, `engines`, `tools`, `speech`, `models`, `ignore`, at `index/sections/<name>.<checksum>.json`), and
 for each kind of listing a top shard and one per category (`listings.<kind>`), read only when someone opens that
 listing. A shard is named by its own checksum so it never changes under its name, and is checked against the root. Publishing signs
 the exact bytes of the root with the registry's key (`index.min.json.sig`), and that one signature covers every
@@ -93,7 +95,7 @@ The steps write `work/blobs/` and `work/bundles.json` and `images.json`, which `
 they have nothing for has none. `publish.yml` keeps those files between runs, so what didn't change isn't made
 again, and uploads the new blobs (`scripts/ship_blobs.ts`) before it signs and uploads the index.
 
-**Git holds only what people write:** the sources, the apps, the MCP servers, the engines and speech models, and
+**Git holds only what people write:** the sources, the apps, the MCP servers, the engines, the tools, the speech, text and picture models, and
 `pins.json` (each app's pin, written by `refresh`). Everything else, the crawl of the sources and the index itself, is
 made afresh at every publish, at least once a day.
 
@@ -107,6 +109,8 @@ Where everything comes from:
 | `templates` | ready-made instructions to start an agent from | the sources |
 | `mcps` | MCP servers: hosted at the maker's address, run from the maker's package, or both | picked by hand (`mcps/<id>.json`) |
 | `engines`, `speech` | engines, speech models and voices | picked by hand |
+| `tools` | command-line programs Misty runs for the person (the GitHub CLI, Git on Windows) | picked by hand, pinned to the maker's release |
+| `models` | optional text and picture models, for search by meaning and photo search | picked by hand |
 | `ignore` | `.mistyignore` templates Files offers; not shown in Explore | picked by hand |
 
 Nothing is read from an engine's own marketplace: Explore shows the index, and the index grows over time.
@@ -205,7 +209,7 @@ pinned source is part of building it, so a patch that no longer applies fails th
   controls are, the files it opens and saves, and how to do the few things people ask most with its tools. Misty hands
   it to agents with the app's tools.
 
-## Speech models and engines
+## Speech models, text and picture models, engines and tools
 
 Everything a person can add to Misty is listed here, and shows in Explore. Beside the apps:
 
@@ -213,8 +217,21 @@ Everything a person can add to Misty is listed here, and shows in Explore. Besid
   their languages and what their computer can run; nobody has to choose.
 - `speech/support/<id>.json`: what every hearing model needs beside it, such as Silero VAD, which finds where speech
   starts and ends.
+- `models/text/<id>.json` and `models/picture/<id>.json`: optional models that run on the person's computer on ONNX
+  Runtime, for finding documents by what they mean and photos by what they show. Nothing is downloaded until someone
+  gets one in Explore.
 - `engines/<id>.json`: how Misty installs an engine's CLI and where it comes from, and nothing else. An engine's
   models, modes, plugins, skills and connectors stay the engine's own.
+- `tools/<id>.json`: a command-line program Misty needs and runs for the person, such as the GitHub CLI (`gh`), which
+  signs in with GitHub's own browser sign-in so git reaches a Project's repository, and Git itself on Windows
+  (MinGit). Explore lists them beside the engines. An entry names the tool (`id`, `name`, `maker`, `source`, the
+  maker's GitHub repository, its `license` and an optional one-line `description`), the `version` it is pinned to, and
+  `platforms`: for each platform Misty runs on (`macos-aarch64`, `macos-x86_64`, `linux-x86_64`, `linux-aarch64`,
+  `windows-x86_64`, `windows-aarch64`) the maker's own `.zip` or `.tar.gz` release asset of that version (`url`), its
+  `sha256` and `size`, and `bin`, the program's path inside the archive. A tool lists only the platforms it is offered
+  on: Git is listed for Windows alone. Misty downloads the asset when someone gets the tool, checks it against its
+  sha256, unpacks it into `<shared>/tools/<id>/` and runs it from there. Moving a tool to a new release is a pull
+  request that changes its `version`, urls, checksums and sizes, taken from the maker's own checksums.
 - `ignore/<id>.json`: an ignore template for a kind of project (Node, Python, Rust, Unity, Xcode, video work):
   its `name`, the `markers` that show a folder is one (a file's name, `*.ext` for any name ending so, a trailing
   `/` for a folder) and the `rules`, `.gitignore` lines that only leave things out. When a folder in a Space's
@@ -225,6 +242,20 @@ model (`package`: its url, `sha256`, size, and the folder it unpacks to), names 
 says what it covers (`languages`, `*` for any), what it takes (`disk_mb`, `memory_mb`) and how it compares (`accuracy`
 and `speed`, 1 to 3). Only open models are listed: Apache-2.0, MIT, CC-BY-4.0 and the like. Nothing non-commercial,
 and nothing whose weights or training data carry such terms; a CC BY model names its `credit`, which Misty shows.
+
+A text or picture model's entry has the same `id`, `name`, `maker`, `source`, `license` (MIT or Apache-2.0) and
+`description`, then its `tasks` (`embed-text`, `embed-picture`, `label`), its `recipe`, the length of what it embeds
+(`dimensions`), its `languages`, `disk_mb` and `memory_mb`. The `recipe` tells Misty how to run the model, so a new
+model needs no new Misty: `text` (which file, `query_prefix` and `passage_prefix`, `max_tokens`, `pad_to_max`,
+`attend_padding`, which `output` to read and its `pooling`: `mean`, `first` or `pooled`), `picture` (which file, its
+`input` and `output`, `pooling`, and `size`, `mean` and `std` when its preprocessor config doesn't say) and `label`,
+the phrase a picture's labels are written into (`a photo of a {}.`). Each task needs its part of the recipe. Its `package` is one
+file, one archive, or a list of files from a Hugging Face repository pinned at a full commit
+(`https://huggingface.co/<org>/<repo>/resolve/<commit>/<path>`), each with its `sha256` and size. Its `files` name
+what Misty loads, each the name of one of those files (or a path in the archive): the `model`, its `tokenizer` and
+`config`, and the files its recipe names (a picture model's `text_model` puts what is searched for in the pictures'
+space).
+`npm run mirror:speech` copies these files into the blob store too.
 
 `npm run build` writes the index to `site/`; `npm run check` fails when an entry is incomplete or a part of the index is too big.
 

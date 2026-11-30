@@ -200,3 +200,33 @@ test("an MCP package starts with the arguments its maker listed, or is passed ov
   assert.equal(argsOf({ packageArguments: [{ type: "named", name: "--root", value: "{folder}" }] }), null);
   assert.equal(argsOf({ runtimeArguments: [{ type: "named", name: "--node-options", value: "x" }] }), null);
 });
+
+test("a tool is pinned to its maker's release, a build per platform", async () => {
+  const { toolProblems } = await import("./lib.ts");
+  const tool = {
+    id: "gh", name: "GitHub CLI", maker: "GitHub", source: "https://github.com/cli/cli", license: "MIT", version: "2.106.0",
+    platforms: {
+      "macos-aarch64": {
+        url: "https://github.com/cli/cli/releases/download/v2.106.0/gh_2.106.0_macOS_arm64.zip",
+        sha256: "a".repeat(64), size: 14183624, bin: "gh_2.106.0_macOS_arm64/bin/gh",
+      },
+      "windows-x86_64": {
+        url: "https://github.com/cli/cli/releases/download/v2.106.0/gh_2.106.0_windows_amd64.zip",
+        sha256: "b".repeat(64), size: 15265298, bin: "bin/gh.exe",
+      },
+    },
+  };
+  assert.deepEqual(toolProblems(tool), []);
+  const build = tool.platforms["macos-aarch64"];
+  for (const bad of [
+    { ...tool, source: "https://example.com/cli" },
+    { ...tool, license: "Proprietary" },
+    { ...tool, platforms: {} },
+    { ...tool, platforms: { "plan9-x86_64": build } },
+    { ...tool, platforms: { "macos-aarch64": { ...build, url: "https://github.com/someone/else/releases/download/v1/gh.zip" } } },
+    { ...tool, platforms: { "macos-aarch64": { ...build, sha256: "ABC" } } },
+    { ...tool, platforms: { "macos-aarch64": { ...build, bin: "../gh" } } },
+    { ...tool, platforms: { "windows-x86_64": { ...build, url: tool.platforms["windows-x86_64"].url, bin: "bin/gh" } } },
+    { ...tool, install: "curl | sh" },
+  ]) assert.notDeepEqual(toolProblems(bad), [], JSON.stringify(bad).slice(0, 120));
+});

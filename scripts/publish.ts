@@ -3,6 +3,7 @@
 import { createPrivateKey, sign } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { built, write } from "./build.ts";
+import { currentApps } from "./files.ts";
 
 const pem = process.env.REGISTRY_SIGNING_KEY;
 if (!pem) throw new Error("REGISTRY_SIGNING_KEY is not set: run scripts/keygen.ts once and keep its key as a secret.");
@@ -10,7 +11,7 @@ const kid = process.env.REGISTRY_KEY_ID || "misty-registry";
 const root = new URL("../", import.meta.url);
 
 const publishedAt = new Date().toISOString();
-const document = built({ includeUntried: process.argv.includes("--include-untried") });
+const document = built({ includeUntried: process.argv.includes("--include-untried"), apps: await currentApps() });
 for (const { id, reason } of document.leftOut) console.log(`${id}: left out of the index, ${reason}`);
 const body = write(document, { published_at: publishedAt });
 const signature = sign(null, Buffer.from(body), createPrivateKey(pem)).toString("base64url");

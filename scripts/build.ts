@@ -7,6 +7,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { currentApps } from "./files.ts";
 import { INDEX_SCHEMA, minified, pinnedApps, readTried, untried } from "./index.ts";
 import { CATEGORIES, dedupe, LISTINGS } from "./kinds.ts";
 import { makerLogin, pluginProblems, skillProblems, templateProblems } from "./lib.ts";
@@ -71,10 +72,10 @@ const sha256 = (text: string) => createHash("sha256").update(text).digest("hex")
 /** How many of each category's first entries a kind's top shard carries, for the shelves of its page. */
 export const TOP_PER_CATEGORY = 12;
 
-export function listedApps({ includeUntried = false } = {}) {
+export function listedApps({ includeUntried = false, pinned = pinnedApps() } = {}) {
   const tried = readTried();
   const leftOut: { id: string; reason: string }[] = [];
-  const apps = pinnedApps().filter((app) => {
+  const apps = pinned.filter((app) => {
     const reason = untried(app.id, tried);
     if (reason && !includeUntried) leftOut.push({ id: app.id, reason });
     return includeUntried || !reason;
@@ -91,13 +92,13 @@ const byRank = (a: any, b: any) => (b.rank ?? 0) - (a.rank ?? 0) || a.id.localeC
 
 /**
  * The index as a root and its shards. The root holds nothing but pointers, each a path and the checksum and size of
- * what is there, so it stays small however much is listed: one per section (the categories, apps, engines, speech
- * models and ignore templates, read whole at launch) and, for each listing, its top shard (the first few of each
- * category by rank, which is all its page needs) and one shard per category, read when someone opens that category
- * or searches it. A shard is named by its own checksum so it never changes under its name, and is checked against
+ * what is there, so it stays small however much is listed: one per section (the categories, apps, engines, tools, speech
+ * models, text and picture models and ignore templates, read whole at launch) and, for each listing, its top shard
+ * (the first few of each category by rank, which is all its page needs) and one shard per category, read when someone
+ * opens that category or searches it. A shard is named by its own checksum so it never changes under its name, and is checked against
  * the root, which is what the signature covers.
  */
-export function built({ includeUntried = false } = {}) {
+export function built({ includeUntried = false, apps: pinned = pinnedApps() } = {}) {
   const shards: Record<string, string> = {};
   const shard = (name: string, body: unknown) => {
     const text = minified(body);
@@ -108,10 +109,12 @@ export function built({ includeUntried = false } = {}) {
   };
   const bundles = made("bundles.json");
   const images = made("images.json");
-  const { apps, leftOut } = listedApps({ includeUntried });
+  const { apps, leftOut } = listedApps({ includeUntried, pinned });
   const mirrors: Record<string, string> = made("speech_mirrors.json")?.mirrors ?? {};
+  const withMirror = (pkg: any) => (mirrors[pkg?.sha256] ? { ...pkg, mirror: mirrors[pkg.sha256] } : pkg);
   const mirrored = (entry: any) =>
-    mirrors[entry.package?.sha256] ? { ...entry, package: { ...entry.package, mirror: mirrors[entry.package.sha256] } } : entry;
+    ({ ...entry, package: Array.isArray(entry.package) ? entry.package.map(withMirror) : withMirror(entry.package) });
+  const modelEntries = (folder: string) => (existsSync(new URL(`${folder}/`, root)) ? entries(folder) : []);
   const listings: Record<string, unknown> = {};
   for (const kind of LISTINGS) {
     const items = listing(kind, bundles, images).sort(byRank);
@@ -127,25 +130,32 @@ export function built({ includeUntried = false } = {}) {
   }
   const section = (name: string, data: unknown) =>
     shard(`sections/${name}`, { schema: INDEX_SCHEMA, section: name, data });
-  const root = {
+  const index = {
     schema: INDEX_SCHEMA,
     sections: {
       categories: section("categories", CATEGORIES.map(([id, name]) => ({ id, name }))),
       apps: section("apps", apps.map((app) => appWithBlobs(app, images))),
       engines: section("engines", entries("engines")),
+      tools: section("tools", entries("tools")),
       speech: section("speech", {
         hearing: entries("speech/hearing").map(mirrored),
         support: entries("speech/support").map(mirrored),
+      }),
+      models: section("models", {
+        text: modelEntries("models/text").map(mirrored),
+        picture: modelEntries("models/picture").map(mirrored),
+        faces: modelEntries("models/faces").map(mirrored),
+        captions: modelEntries("models/captions").map(mirrored),
       }),
       ignore: section("ignore", entries("ignore")),
     },
     listings,
   };
-  return { root, shards, leftOut };
+  return { root: index, shards, leftOut };
 }
 
 /** Writes the index where it is served from: site/index.min.json and site/index/. */
-export function write(document = built(), stamp: Record<string, unknown> = {}) {
+export function write(document: ReturnType<typeof built>, stamp: Record<string, unknown> = {}) {
   const site = new URL("site/", root);
   rmSync(new URL("index/", site), { recursive: true, force: true });
   for (const [path, text] of Object.entries(document.shards)) {
@@ -158,7 +168,7 @@ export function write(document = built(), stamp: Record<string, unknown> = {}) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const document = built({ includeUntried: process.argv.includes("--include-untried") });
+  const document = built({ includeUntried: process.argv.includes("--include-untried"), apps: await currentApps() });
   for (const { id, reason } of document.leftOut) console.log(`${id}: left out of the index, ${reason}`);
   write(document);
   const sizes = Object.entries(document.root.listings).map(([kind, one]: [string, any]) => `${one.count} ${kind}`);

@@ -1,19 +1,15 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { referencedScripts, scriptSources } from "./files.ts";
-import { pinnedApps } from "./index.ts";
+import { withAdapters } from "./files.ts";
 import { r2Get, r2Put } from "./r2.ts";
 
-const pins = { apps: pinnedApps() };
-const sources = await scriptSources();
-const wanted = new Map();
-for (const file of referencedScripts(pins.apps)) wanted.set(file.sha256, file);
+const current = await withAdapters();
+if (current.problems.length) throw new Error(current.problems.join("\n"));
 
 let failed = false;
-for (const [sha256, file] of wanted) {
+for (const [sha256, file] of current.scripts) {
   try {
-    const source = sources.get(sha256);
-    if (!source) throw new Error(`no script here has ${sha256}; run refresh for it`);
+    const source = readFileSync(file.file);
     const key = `files/${sha256}.js`;
     const hosted = await r2Get(key);
     if (hosted) {

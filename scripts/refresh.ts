@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
 import { zipName } from "./build_apps.ts";
-import { scriptFile } from "./files.ts";
+import { adapterOf as bundledAdapter } from "./files.ts";
 import { pinnedApps, writePins } from "./index.ts";
 import { BUILDS_ORIGIN, entryProblems, mirrorName } from "./lib.ts";
 
@@ -190,17 +190,9 @@ async function pin(listed) {
   return entry;
 }
 
-/** The adapter script of an app whose manifest says `mcp: adapter`, as a file Misty adds to the release. */
-async function adapterOf(config, { local = false } = {}) {
-  if (config.manifest?.mcp !== "adapter") return {};
-  const path = config.manifest.adapter;
-  if (typeof path !== "string" || !path.startsWith("misty/")) throw new Error(`${config.id}: an adapter goes under misty/`);
-  const folder = config.build ? "builds" : "apps";
-  const shared = typeof config.adapter_shared === "string" ? config.adapter_shared : null;
-  if (shared !== null && !/^[a-z][a-z0-9-]*$/.test(shared)) throw new Error(`${config.id}: adapter_shared names a file in adapters/`);
-  const file = shared ? join(root, "adapters", `${shared}.js`) : join(root, folder, config.id, "adapter.js");
-  if (!existsSync(file)) throw new Error(`${config.id}: ${shared ? `adapters/${shared}.js` : `${folder}/${config.id}/adapter.js`} is missing`);
-  return { add_files: [{ path, ...(await scriptFile(file, { local })) }] };
+async function adapterOf(config, options = {}) {
+  const { file, ...adapter } = await bundledAdapter(config, options);
+  return adapter;
 }
 
 const previous = pinnedApps();
@@ -227,7 +219,8 @@ for (const file of readdirSync(join(root, "apps")).filter((name) => name.endsWit
     }
     const before = kept.get(config.id);
     console.log(`${config.id}: ${before && before.version !== entry.version ? `${before.version} -> ` : ""}${entry.version}`);
-    kept.set(config.id, entry);
+    const { add_files, ...pinned } = entry;
+    kept.set(config.id, pinned);
   } catch (error) {
     // An app that can't be pinned keeps the pin it had; the others still move.
     console.error(`${config.id}: ${error.message}`);
