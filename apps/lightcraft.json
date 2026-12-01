@@ -4,6 +4,7 @@
   "name": "LightCraft",
   "description": "Open-source photo library and raw developer",
   "maker": "storytold",
+  "category": "media",
   "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.lightcraft.png",
   "manifest": {
     "name": "LightCraft",

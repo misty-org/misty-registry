@@ -4,6 +4,7 @@
   "name": "FigCraft",
   "description": "Open-source interface design and prototyping",
   "maker": "storytold",
+  "category": "design",
   "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.figcraft.png",
   "manifest": {
     "name": "FigCraft",

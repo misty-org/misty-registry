@@ -3,6 +3,7 @@
   "name": "CyberChef",
   "description": "GCHQ's open-source data kitchen: encode, decode and analyze",
   "maker": "GCHQ",
+  "category": "development",
   "upstream": "gchq/CyberChef",
   "web_asset": "CyberChef_*.zip",
   "icon": "src/web/static/images/logo/cyberchef.svg",

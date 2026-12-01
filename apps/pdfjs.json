@@ -3,6 +3,7 @@
   "name": "PDF.js",
   "description": "Mozilla's open-source PDF viewer, read and marked up together",
   "maker": "Mozilla",
+  "category": "writing",
   "upstream": "mozilla/pdf.js",
   "web_asset": "pdfjs-{version}-dist.zip",
   "icon": "extensions/chromium/icon128.png",

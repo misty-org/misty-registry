@@ -4,6 +4,7 @@
   "name": "Excalidraw",
   "description": "Open-source whiteboard, drawn on together live",
   "maker": "Excalidraw",
+  "category": "design",
   "icon": "public/apple-touch-icon.png",
   "manifest": {
     "name": "Excalidraw",

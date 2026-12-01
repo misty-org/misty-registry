@@ -367,8 +367,8 @@ function recipeProblems(recipe, files, tasks, need) {
   need(shaped, "needs its recipe");
   if (!shaped) return;
   need(
-    Object.keys(recipe).every((key) => ["text", "picture", "label", "faces", "caption"].includes(key)),
-    "a recipe holds only text, picture, label, faces and caption",
+    Object.keys(recipe).every((key) => ["text", "picture", "label", "caption"].includes(key)),
+    "a recipe holds only text, picture, label and caption",
   );
   const roles = new Set(Object.keys(files ?? {}));
   const text = recipe.text;
@@ -398,15 +398,12 @@ function recipeProblems(recipe, files, tasks, need) {
   need(has("embed-text") === (text !== undefined), "a model embeds text exactly when its recipe has text");
   need(has("embed-picture") === (picture !== undefined), "a model embeds pictures exactly when its recipe has picture");
   need(has("label") === (recipe.label !== undefined), "a model labels pictures exactly when its recipe has a label");
-  need(has("faces") === (recipe.faces !== undefined), "a model finds faces exactly when its recipe has faces");
   need(has("caption") === (recipe.caption !== undefined), "a model describes pictures exactly when its recipe has caption");
-  for (const [part, roles] of [["faces", ["detector", "recognizer"]], ["caption", ["encoder", "decoder"]]]) {
-    const kept = recipe[part];
-    if (kept === undefined) continue;
-    need(kept && typeof kept === "object", `recipe.${part} is an object`);
-    for (const role of roles) {
-      const named = kept?.[role] ?? (role === "recognizer" ? "model" : role);
-      need(roles.length === 0 || (files && typeof files[named] === "string"), `recipe.${part}.${role} must name one of its files' roles`);
+  const caption = recipe.caption;
+  if (caption !== undefined) {
+    need(caption && typeof caption === "object", "recipe.caption is an object");
+    for (const role of ["encoder", "decoder"]) {
+      need(files && typeof files[caption?.[role] ?? role] === "string", `recipe.caption.${role} must name one of its files' roles`);
     }
   }
   if (recipe.caption !== undefined) {
@@ -415,9 +412,9 @@ function recipeProblems(recipe, files, tasks, need) {
   need(recipe.label === undefined || (text !== undefined && picture !== undefined), "labels need both text and picture in the recipe");
 }
 /** What a text or picture model is used for: search by meaning, photo search, and naming what a picture shows. */
-export const MODEL_TASKS = new Set(["embed-text", "embed-picture", "label", "faces", "caption"]);
+export const MODEL_TASKS = new Set(["embed-text", "embed-picture", "label", "caption"]);
 /** The kinds of model Misty lists, each by the task that makes it that kind. */
-export const MODEL_GROUPS = { text: "embed-text", picture: "embed-picture", faces: "faces", captions: "caption" };
+export const MODEL_GROUPS = { text: "embed-text", picture: "embed-picture", captions: "caption" };
 /** The licenses a text or picture model may carry, of those a speech model may. */
 const ONE_MODEL_LICENSES = new Set([...MODEL_LICENSES].filter((license) => license === "MIT" || license === "Apache-2.0"));
 const fileName = (url) => (typeof url === "string" ? url.split("/").pop() : undefined);
@@ -445,7 +442,7 @@ export function modelProblems(entry, group) {
   need(
     Array.isArray(entry?.tasks) && entry.tasks.length > 0 && entry.tasks.every((task) => MODEL_TASKS.has(task)) &&
       new Set(entry.tasks).size === entry.tasks.length,
-    "tasks must be embed-text, embed-picture, label, faces or caption, each once",
+    "tasks must be embed-text, embed-picture, label or caption, each once",
   );
   need(
     !Array.isArray(entry?.tasks) || entry.tasks.includes(MODEL_GROUPS[group]),
@@ -476,7 +473,6 @@ export function modelProblems(entry, group) {
   const recipe = entry?.recipe ?? {};
   const runs = [
     ...[recipe.text, recipe.picture].filter(Boolean).map((part) => part.model ?? "model"),
-    ...(recipe.faces ? [recipe.faces.detector ?? "detector", recipe.faces.recognizer ?? "model"] : []),
     ...(recipe.caption ? [recipe.caption.encoder ?? "encoder", recipe.caption.decoder ?? "decoder"] : []),
   ];
   const configured = recipe.text || recipe.picture || recipe.caption;
@@ -529,8 +525,8 @@ export const MAX_TOOL_BYTES = 256 * 1024 * 1024;
 const GITHUB_REPO = /^https:\/\/github\.com\/[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 /**
- * Problems with one tool entry: a command-line program Misty runs for the person (the GitHub CLI, Git on Windows,
- * ffmpeg), pinned to one release of its maker with a build per platform, each the maker's own `.zip` or `.tar.gz`
+ * Problems with one tool entry: a command-line program Misty runs for the person (the GitHub CLI, Git on Windows),
+ * pinned to one release of its maker with a build per platform, each the maker's own `.zip` or `.tar.gz`
  * release asset with its sha256 and size, and `bin`, the program's path inside it, or the program itself as the
  * release asset, with `bin` its file name.
  */

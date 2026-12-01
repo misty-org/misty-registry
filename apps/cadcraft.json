@@ -3,6 +3,7 @@
   "name": "CADCraft",
   "description": "Open-source CAD and drafting",
   "maker": "storytold",
+  "category": "design",
   "upstream": "storytold/cadcraft",
   "web_asset": "cadcraft-web-{version}.zip",
   "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.cadcraft.png",

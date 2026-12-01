@@ -3,6 +3,7 @@
   "name": "VectorCraft",
   "description": "Open-source vector illustration",
   "maker": "storytold",
+  "category": "design",
   "upstream": "storytold/vectorcraft",
   "web_asset": "vectorcraft-web-{version}.zip",
   "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.vectorcraft.png",

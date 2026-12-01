@@ -4,6 +4,7 @@
   "name": "PhotoCraft",
   "description": "Open-source image editor",
   "maker": "storytold",
+  "category": "design",
   "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.photocraft.png",
   "manifest": {
     "name": "PhotoCraft",

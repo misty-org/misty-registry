@@ -269,7 +269,7 @@ var MistySDK = { connect: connect };
   HTMLInputElement.prototype.click = function () {
     var input = this;
     if (input.type !== "file" || !misty) return originalInputClick.apply(input, arguments);
-    if (window.mistyScreen && window.mistyScreen.agentActing()) return originalInputClick.apply(input, arguments);
+    if (document.documentElement.hasAttribute("data-misty-acting")) return originalInputClick.apply(input, arguments);
     var accept = (input.accept || "").split(",").map(function (kind) { return kind.trim(); }).filter(Boolean);
     misty.files
       .pick({ accept: accept, multiple: input.multiple })
@@ -644,12 +644,5 @@ var MistySDK = { connect: connect };
     else document.addEventListener("readystatechange", function () {
       if (canvas) whenApi(offerTools);
     });
-  } else {
-    var adapter = { call: call };
-    Object.defineProperty(adapter, "tools", {
-      enumerable: true,
-      get: function () { return api() ? toolList() : []; },
-    });
-    window.mistyAdapter = adapter;
   }
 })();

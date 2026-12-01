@@ -4,6 +4,7 @@
   "name": "FilmCraft",
   "description": "Open-source video editor",
   "maker": "storytold",
+  "category": "media",
   "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.filmcraft.png",
   "manifest": {
     "name": "FilmCraft",

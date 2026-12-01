@@ -3,6 +3,7 @@
   "name": "GridCraft",
   "description": "Open-source spreadsheets and data analysis",
   "maker": "storytold",
+  "category": "data",
   "upstream": "storytold/gridcraft",
   "web_asset": "gridcraft-web-{version}.zip",
   "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.gridcraft.png",

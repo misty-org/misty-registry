@@ -4,6 +4,7 @@
   "name": "three.js editor",
   "description": "The three.js 3D scene editor, built on together live",
   "maker": "three.js authors",
+  "category": "design",
   "icon": "editor/images/icon.png",
   "manifest": {
     "name": "three.js editor",

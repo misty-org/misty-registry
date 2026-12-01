@@ -268,7 +268,5 @@ var MistySDK = { Y: Y, agentOfCall: agentOfCall, bindMonacoModel: bindMonacoMode
         execute: function (input, options) { return call(tool.name, input, options || {}); },
       }).catch(function () {});
     });
-  } else {
-    window.mistyAdapter = { tools: tools, call: call };
   }
 })();

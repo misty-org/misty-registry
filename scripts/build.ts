@@ -69,6 +69,13 @@ function listing(kind: (typeof LISTINGS)[number], bundles: any, images: any) {
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
+/** The category an app's own file here names, read at build so changing it needs no new pin. */
+function appCategory(id: string) {
+  const path = new URL(`apps/${id}.json`, root);
+  const category = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")).category : undefined;
+  return typeof category === "string" ? { category } : {};
+}
+
 /** How many of each category's first entries a kind's top shard carries, for the shelves of its page. */
 export const TOP_PER_CATEGORY = 12;
 
@@ -134,7 +141,7 @@ export function built({ includeUntried = false, apps: pinned = pinnedApps() } = 
     schema: INDEX_SCHEMA,
     sections: {
       categories: section("categories", CATEGORIES.map(([id, name]) => ({ id, name }))),
-      apps: section("apps", apps.map((app) => appWithBlobs(app, images))),
+      apps: section("apps", apps.map((app) => appWithBlobs({ ...app, ...appCategory(app.id) }, images))),
       engines: section("engines", entries("engines")),
       tools: section("tools", entries("tools")),
       speech: section("speech", {
@@ -144,7 +151,6 @@ export function built({ includeUntried = false, apps: pinned = pinnedApps() } = 
       models: section("models", {
         text: modelEntries("models/text").map(mirrored),
         picture: modelEntries("models/picture").map(mirrored),
-        faces: modelEntries("models/faces").map(mirrored),
         captions: modelEntries("models/captions").map(mirrored),
       }),
       ignore: section("ignore", entries("ignore")),

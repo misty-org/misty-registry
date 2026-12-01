@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { built } from "./build.ts";
 import { withAdapters } from "./files.ts";
 import { pinnedApps, readTried } from "./index.ts";
-import { MOST_ROOT_BYTES, MOST_SHARD_BYTES } from "./kinds.ts";
+import { CATEGORY_IDS, MOST_ROOT_BYTES, MOST_SHARD_BYTES } from "./kinds.ts";
 import { briefProblems, engineProblems, entryProblems, mcpProblems, ignoreProblems, modelProblems, pluginProblems, policyProblems, skillProblems, sourceConfigProblems, speechProblems, templateProblems, toolProblems } from "./lib.ts";
 
 const root = new URL("../", import.meta.url);
@@ -40,6 +40,7 @@ for (const id of described) {
 for (const id of described) {
   const config = JSON.parse(readFileSync(new URL(`apps/${id}.json`, root), "utf8"));
   const manifest = config.manifest ?? {};
+  if (!CATEGORY_IDS.has(config.category)) problems.push(`${id}: category must be one of scripts/kinds.ts's CATEGORIES`);
   problems.push(...briefProblems(manifest, id));
   const read = (path) => (existsSync(new URL(path, root)) ? readFileSync(new URL(path, root), "utf8") : undefined);
   const adapterPath =
@@ -77,7 +78,7 @@ for (const group of ["hearing", "support"]) {
 }
 // Text and picture models: each entry fit to ship, every id once across them.
 const modelIds = new Set();
-for (const group of ["text", "picture", "faces", "captions"]) {
+for (const group of ["text", "picture", "captions"]) {
   const folder = new URL(`models/${group}/`, root);
   if (!existsSync(folder)) continue;
   for (const name of readdirSync(folder).filter((file) => file.endsWith(".json"))) {

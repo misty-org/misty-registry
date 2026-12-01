@@ -4,6 +4,7 @@
   "name": "Craft Anything",
   "description": "Explore how software works and build your own version",
   "maker": "storytold",
+  "category": "education",
   "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.craft-anything.png",
   "manifest": {
     "name": "Craft Anything",

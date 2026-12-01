@@ -3,6 +3,7 @@
   "name": "BeepBox",
   "description": "Open-source chiptune sequencer",
   "maker": "John Nesky",
+  "category": "media",
   "upstream": "johnnesky/beepbox",
   "web_asset": "BeepBox_*.zip",
   "icon": "website/icon_shadow_192.png",

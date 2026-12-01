@@ -4,6 +4,7 @@
   "name": "SoundCraft",
   "description": "Digital audio recording, editing, and mixing",
   "maker": "storytold",
+  "category": "media",
   "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.soundcraft.png",
   "manifest": {
     "name": "SoundCraft",

@@ -1,0 +1,15 @@
+{
+  "id": "boredgamz",
+  "name": "BoredGamz",
+  "upstream": "kannachi323/boredgamz",
+  "commit": "",
+  "sdk": "0c87eeaeab737d272d5c6cb9e8b3992e02791488",
+  "ui": "6a877d9a6074e44c52dc3fc364d541ef4244e58b",
+  "version": "1.0.0",
+  "license": "MIT",
+  "paths": [
+    "app",
+    "LICENSE",
+    "NOTICE"
+  ]
+}

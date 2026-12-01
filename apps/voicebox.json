@@ -4,6 +4,7 @@
   "name": "Voicebox",
   "description": "Local voices for Misty and its agents: preset, designed or cloned",
   "maker": "Jamie Pine",
+  "category": "media",
   "icon": "tauri/src-tauri/icons/128x128@2x.png",
   "manifest": {
     "name": "Voicebox",

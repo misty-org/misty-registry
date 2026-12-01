@@ -4,6 +4,7 @@
   "name": "MaterialCraft",
   "description": "Open-source node-based procedural materials",
   "maker": "storytold",
+  "category": "design",
   "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.materialcraft.png",
   "manifest": {
     "name": "MaterialCraft",

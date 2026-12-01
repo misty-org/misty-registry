@@ -4,6 +4,7 @@
   "name": "EffectCraft",
   "description": "Open-source motion graphics and VFX",
   "maker": "storytold",
+  "category": "media",
   "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.effectcraft.png",
   "manifest": {
     "name": "EffectCraft",

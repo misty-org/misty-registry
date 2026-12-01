@@ -4,6 +4,7 @@
   "name": "Mermaid live editor",
   "description": "Diagrams written as text in Mermaid, edited together live",
   "maker": "Mermaid",
+  "category": "development",
   "icon": "static/favicon.svg",
   "manifest": {
     "name": "Mermaid live editor",

@@ -22,7 +22,8 @@ address and never a website (a website opens in Misty's browser):
 unchanged copy of each maker's release, served beside the signed registry and never committed.
 
 - `apps/<id>.json`: what we say about an app: its name, the maker's repository, which release asset is its web build,
-  where its icon is and, optionally, how it renders (`icon_render`: `color` as drawn, the default; `theme` for a
+  its `category` (one of the registry's categories, which Explore's Apps page and Misty's apps launcher group by, carried
+  into the index at build so changing it needs no new pin), where its icon is and, optionally, how it renders (`icon_render`: `color` as drawn, the default; `theme` for a
   one-color icon that follows the theme; `plate-dark` or `plate-light` where it would disappear on one theme, by
   `@misty/ui`'s marks rules), optionally where its `banner` (a wide picture for Explore's featured card and the top of its
   details) and `screenshots` (up to 8) are, all paths in the maker's repository, and the wrapper Misty adds.

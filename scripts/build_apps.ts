@@ -11,6 +11,7 @@ const work = join(root, "work");
 const out = join(work, "builds");
 const COMMIT = /^[0-9a-f]{40}$/;
 const SDK_REPOSITORY = "misty-org/misty-sdk";
+const UI_REPOSITORY = "misty-org/misty-ui";
 
 const run = (command, args, options = {}) =>
   execFileSync(command, args, { stdio: ["ignore", "inherit", "inherit"], ...options });
@@ -32,6 +33,7 @@ export function recipeOf(id) {
     problems.push("paths must list the folders the build needs");
   }
   if (recipe.sdk !== undefined && !COMMIT.test(recipe.sdk)) problems.push("sdk must be the full misty-sdk commit the build uses");
+  if (recipe.ui !== undefined && !COMMIT.test(recipe.ui)) problems.push("ui must be the full misty-ui commit the build uses");
   if (!existsSync(join(builds, id, "build.sh"))) problems.push("build.sh is missing");
   if (problems.length) throw new Error(`builds/${id}: ${problems.join("; ")}`);
   return recipe;
@@ -50,6 +52,7 @@ export function fingerprint(id, recipe) {
     hash.update("\0");
   }
   hash.update(`sdk ${recipe.sdk ?? ""}`);
+  if (recipe.ui) hash.update(`ui ${recipe.ui}`);
   return hash.digest("hex").slice(0, 12);
 }
 
@@ -63,6 +66,7 @@ export function pinOf(id, recipe, name, bytes) {
     version: recipe.version,
     commit: recipe.commit,
     ...(recipe.sdk ? { sdk: recipe.sdk } : {}),
+    ...(recipe.ui ? { ui: recipe.ui } : {}),
     zip: name,
     sha256: createHash("sha256").update(bytes).digest("hex"),
     size: bytes.length,
@@ -92,6 +96,14 @@ export function sdkAt(commit) {
   run("npm", ["ci", "--no-audit", "--no-fund"], { cwd: source });
   run("npm", ["run", "build"], { cwd: source });
   return join(source, "packages", "sdk");
+}
+
+export function uiAt(commit) {
+  const source = join(work, "src", `misty-ui-${commit}`);
+  if (existsSync(join(source, "node_modules"))) return source;
+  fetchAt(UI_REPOSITORY, commit, source);
+  run("npm", ["ci", "--omit=dev", "--no-audit", "--no-fund"], { cwd: source });
+  return source;
 }
 
 export function checkout(recipe) {
@@ -130,6 +142,7 @@ function zip(stage, target) {
 export function build(id) {
   const recipe = recipeOf(id);
   const sdk = recipe.sdk ? sdkAt(recipe.sdk) : null;
+  const ui = recipe.ui ? uiAt(recipe.ui) : null;
   const source = checkout(recipe);
   patch(recipe, source);
   const stage = join(work, "stage", id);
@@ -144,6 +157,7 @@ export function build(id) {
       VERSION: recipe.version,
       RECIPE: join(builds, id),
       ...(sdk ? { MISTY_SDK: sdk } : {}),
+      ...(ui ? { MISTY_UI: ui } : {}),
     },
   });
   mkdirSync(out, { recursive: true });

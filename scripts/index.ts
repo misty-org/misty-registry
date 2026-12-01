@@ -1,5 +1,6 @@
 // The pins: for each listed app, the release (or built zip) it is pinned to, written by refresh.ts and read by
-// everything that publishes. They are the one part of the index that is state rather than built from the folders.import { existsSync, readFileSync, writeFileSync } from "node:fs";
+// everything that publishes. They are the one part of the index that is state rather than built from the folders.
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 export const PINS = new URL("../pins.json", import.meta.url);
 export const SCHEMA = 2;

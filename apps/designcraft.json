@@ -4,6 +4,7 @@
   "name": "DesignCraft",
   "description": "Open-source page layout and publishing",
   "maker": "storytold",
+  "category": "design",
   "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.designcraft.png",
   "manifest": {
     "name": "DesignCraft",

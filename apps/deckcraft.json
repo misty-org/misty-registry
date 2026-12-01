@@ -3,6 +3,7 @@
   "name": "DeckCraft",
   "description": "Slide presentations and delivery",
   "maker": "storytold",
+  "category": "writing",
   "upstream": "storytold/deckcraft",
   "web_asset": "deckcraft-web-{version}.zip",
   "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.deckcraft.png",

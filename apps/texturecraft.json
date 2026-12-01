@@ -3,6 +3,7 @@
   "name": "TextureCraft",
   "description": "Open-source 3D texture painting",
   "maker": "storytold",
+  "category": "design",
   "build": true,
   "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.texturecraft.png",
   "manifest": {

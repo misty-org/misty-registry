@@ -3,6 +3,7 @@
   "name": "draw.io",
   "description": "Open-source diagram editor, drawn on together live",
   "maker": "JGraph",
+  "category": "design",
   "upstream": "jgraph/drawio",
   "web_asset": "draw.war",
   "icon": "src/main/webapp/images/drawlogo256.png",
