@@ -43,12 +43,15 @@ unchanged copy of each maker's release, served beside the signed registry and ne
   touches says it was changed, and it is dropped once the maker's release has what it adds. A patch that no longer
   applies fails the build, so nothing ships half-patched. There are no forks. `npm run build:apps [id]` builds each into `work/builds/` (gitignored) with its
   checksum; the zip keeps the upstream's `LICENSE`, and `NOTICE` credits it.
-- `.github/workflows/publish.yml`: on every push to `main`, once the checks pass, builds each recipe whose zip
-  isn't in the bucket yet and uploads it (`scripts/ship_builds.ts`), pins the hosted zips and commits the pins,
-  then signs the index and uploads it beside them. Before that it copies each maker's release zip that
-  isn't in the bucket yet (`scripts/ship_mirrors.ts`): it downloads the pin's `source`, keeps it only if it is the
-  file the pin's checksum names, and uploads it once under a name made of that checksum, never replaced. Nobody
-  uploads a zip by hand.
+- Builds are made on a maintainer's computer, never in CI. `npm run ship:apps [id...]` (`scripts/ship_builds.ts`)
+  builds each recipe whose zip isn't at `registry.mistysys.com/apps/` yet, uploads it (this needs
+  `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`), then pins every hosted zip into `pins.json`, which they
+  commit. `npm run check:builds` (in `ci.yml` and `publish.yml`) fails while a recipe's zip isn't the one
+  `pins.json` pins, or isn't hosted at its size.
+- `.github/workflows/publish.yml`: on every push to `main`, once the checks pass, signs the index and uploads it. It
+  compiles nothing. Before that it copies each maker's release zip that isn't in the bucket yet
+  (`scripts/ship_mirrors.ts`): it downloads the pin's `source`, keeps it only if it is the file the pin's checksum
+  names, and uploads it once under a name made of that checksum, never replaced.
 - Adapters (`adapters/*.js`, `apps/<id>/*.js`, `builds/<id>/adapter.js`) import `@misty/sdk` like any module, and
   `scripts/adapters.ts` bundles each one with the SDK into the one script Misty loads, minified, with esbuild from
   that SDK's own lockfile. The SDK is the misty-sdk commit `adapters/sdk.json` names; a local build
@@ -59,9 +62,8 @@ unchanged copy of each maker's release, served beside the signed registry and ne
   `registry.mistysys.com/files/<sha256>.js`; publish uploads them (`scripts/ship_files.ts`), and Misty fetches one
   when it installs the app, checks it and keeps it. A built app's adapter is `builds/<id>/adapter.js`, any other's
   `apps/<id>/adapter.js`; the checks fail when the one an app needs is missing.
-- `pins.json`: each app's pin, written by `scripts/refresh.ts`; the index's `apps` come from it, those tried at the
-  version they are pinned to (`tried.json`, below). A built app is pinned there once its zip is hosted
-  (`REGISTRY_BUILDS_URL`); a local build's pin, with a `file:` address, goes to `work/apps.local.json` instead. A
+- `pins.json`: each app's pin, written by `scripts/refresh.ts`; the index's `apps` are every app it pins. A built
+  app is pinned there once its zip is hosted (`npm run ship:apps`); a local build's pin, with a `file:` address, goes to `work/apps.local.json` instead. A
   debug build of Misty started with `MISTY_LOCAL_APPS` set to that file lists those apps over its registry and
   installs them from `work/builds/` only; a release build ignores both.
 - `scripts/refresh.ts`: moves each pin to the maker's latest release. `.github/workflows/refresh.yml` runs it daily
@@ -163,7 +165,7 @@ from their repositories.
 
 ```bash
 npm run check      # validates the registry
-npm run tried <id>  # marks an app as tried in Misty, at the version it is pinned to
+npm run ship:apps  # builds and uploads what isn't hosted yet, then pins it in pins.json
 npm run refresh    # re-pins (GITHUB_TOKEN avoids the anonymous rate limit)
 ```
 
@@ -200,12 +202,8 @@ Misty, open it in a Space, and ask an agent on each of the four engines (Claude 
 to do what its brief says people ask for most, watching each run in the tab. A built app's patches applying to its
 pinned source is part of building it, so a patch that no longer applies fails the build.
 
-- `npm run tried <id...>` marks each app in `tried.json`, committed, with the version it was tried at: the local
-  build's in `work/apps.local.json`, else the pin's.
-- Moving an app's pin to another version leaves it out until it is tried again and marked at the new version.
-- `npm run build` and `npm run publish:sign` leave out every app that hasn't been tried at its pinned version and
-  say why; `-- --include-untried` keeps them, for local work only. When that would leave out every app they stop
-  instead of publishing an index with no apps.
+- Merging is the approval: every app `pins.json` pins is listed, so a pull request that adds an app or moves its pin
+  merges only once a maintainer has tried that version.
 - `manifest.brief` is the app's brief for agents, at most 2000 characters: what the app is for, where its main
   controls are, the files it opens and saves, and how to do the few things people ask most with its tools. Misty hands
   it to agents with the app's tools.
@@ -266,9 +264,8 @@ The registry works the way Homebrew's does. This repository is where entries are
 nobody's Misty reads it.
 
 1. A change lands by pull request, after `ci.yml` checks it. `refresh.yml` opens one each day for the makers' new
-   releases. A maintainer tries each moved app in Misty before it merges, and marks it in `tried.json` in the same
-   pull request.
-2. On every merge, `publish.yml` builds the index from the apps tried at their pinned versions, stamps
+   releases. A maintainer tries each moved app in Misty before it merges.
+2. On every merge, `publish.yml` builds the index from the pinned apps, stamps
    `index.min.json` with the time it was published, signs its exact bytes with the registry's key (Ed25519) into
    `index.min.json.sig` (`{ kid, alg, signature }`) and puts both on the registry's address,
    `https://registry.mistysys.com/index.min.json`.

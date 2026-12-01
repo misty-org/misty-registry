@@ -73,6 +73,15 @@ export function pinOf(id, recipe, name, bytes) {
   };
 }
 
+export const BUILDS_URL = "https://registry.mistysys.com/apps";
+
+export async function hostedBuild(name) {
+  const response = await fetch(`${BUILDS_URL}/${name}`, { headers: { "user-agent": "misty-registry" } });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`${BUILDS_URL}/${name} answered ${response.status}`);
+  return Buffer.from(await response.arrayBuffer());
+}
+
 export function savePin(pin) {
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, `${pin.id}.json`), `${JSON.stringify(pin, null, 2)}\n`);

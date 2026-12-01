@@ -19,10 +19,10 @@
     "discover": "node scripts/discover_sources.ts",
     "ship:index": "node scripts/ship_index.ts",
     "ship:apps": "node scripts/ship_builds.ts",
+    "check:builds": "node scripts/check_builds.ts",
     "ship:mirrors": "node scripts/ship_mirrors.ts",
     "mirror:speech": "node scripts/mirror_speech.ts",
-    "ship:blobs": "node scripts/ship_blobs.ts",
-    "tried": "node scripts/tried.ts"
+    "ship:blobs": "node scripts/ship_blobs.ts"
   },
   "devDependencies": {
     "sherpa-onnx-node": "2.0.2"

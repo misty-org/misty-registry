@@ -19,6 +19,7 @@ jobs:
         with:
           node-version: 24
       - run: npm run check
+      - run: npm run check:builds
   publish:
     needs: check
     runs-on: ubuntu-latest
@@ -31,29 +32,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: Find the builds that aren't hosted yet
-        id: needed
-        run: node scripts/builds_needed.ts
-      - name: Install the Rust web toolchain the Craft recipes build with
-        if: steps.needed.outputs.rust == 'true'
-        run: |
-          set -euo pipefail
-          rustup toolchain install 1.100.0 --profile minimal --target wasm32-unknown-unknown
-          curl -fsSL -o /tmp/trunk.tar.gz https://github.com/trunk-rs/trunk/releases/download/v0.22.2/trunk-x86_64-unknown-linux-gnu.tar.gz
-          echo "26fca8a9952e46cd7d8b8b9a2e2c1786c090fc14b8e10b6678ab4d0f9f1a385f  /tmp/trunk.tar.gz" | sha256sum -c -
-          tar -xzf /tmp/trunk.tar.gz -C "$HOME/.cargo/bin" trunk
-      - name: Build each app that isn't hosted yet and upload it
-        run: node scripts/ship_builds.ts
       - name: Mirror each maker's release that isn't hosted yet
         run: node scripts/ship_mirrors.ts
-      - name: Pin the hosted builds
-        run: |
-          set -euo pipefail
-          ids=$(node -e 'import("./scripts/build_apps.ts").then((m) => console.log(m.recipeIds().join(" ")))')
-          node scripts/refresh.ts $ids
-        env:
-          REGISTRY_BUILDS_URL: https://registry.mistysys.com/apps
-          GITHUB_TOKEN: ${{ github.token }}
       - run: npm run build
       - run: npm run check
       - name: Upload the scripts the registry names

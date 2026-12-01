@@ -233,7 +233,7 @@ export function entryProblems(app, { local = false } = {}) {
     scriptProblems(file, need, `added ${file?.path ?? "file"}`, { local });
   }
   need(typeof app?.strip_top === "boolean", "strip_top must say whether the release is in one folder");
-  need(app?.tests === undefined, "tests are gone: try the app in Misty and mark it in tried.json");
+  need(app?.tests === undefined, "tests are gone: try the app in Misty before its pull request merges");
   return problems;
 }
 
