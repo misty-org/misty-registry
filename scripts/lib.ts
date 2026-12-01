@@ -233,7 +233,7 @@ const HUGGING_FACE = /^https:\/\/huggingface\.co\/[A-Za-z0-9][A-Za-z0-9._-]*\/[A
 /** The most one speech or model package may be. */
 export const MAX_MODEL_BYTES = 2 * 1024 * 1024 * 1024;
 const LANGUAGE = /^(?:[a-z]{2,3}|\*)$/;
-const FILE_ROLES = /^[a-z_]{1,32}$/;
+const FILE_ROLES = /^[a-z][a-z0-9_]{0,31}$/;
 
 const fromHuggingFace = (url) => typeof url === "string" && HUGGING_FACE.test(url) && safePath(HUGGING_FACE.exec(url)[1]);
 

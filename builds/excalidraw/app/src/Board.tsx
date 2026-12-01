@@ -34,7 +34,7 @@ async function openRoom(misty: Misty, fileId: string): Promise<Room> {
 }
 
 export function Board({ misty }: { misty?: Misty }) {
-  const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
+  const [api, setAPI] = useState<ExcalidrawImperativeAPI | null>(null);
   const fileId = useFileId(misty);
   const theme = useThemeMode(misty);
   const sync = useRef<ExcalidrawBinding | null>(null);
@@ -87,7 +87,7 @@ export function Board({ misty }: { misty?: Misty }) {
   return (
     <div className="board">
       <Excalidraw
-        excalidrawAPI={setApi}
+        excalidrawAPI={setAPI}
         theme={theme}
         isCollaborating={Boolean(misty)}
         onChange={(elements, appState, files) => sync.current?.local(elements, appState, files)}
