@@ -15,24 +15,26 @@ const hosted = new Set((await r2List("blobs/")).map((key) => key.slice("blobs/".
 const local = localBlobs();
 
 let uploaded = 0;
-let already = 0;
 let failed = false;
-for (const [name, type] of local) {
-  if (hosted.has(name)) {
-    already += 1;
-    continue;
-  }
-  const file = join(BLOBS, name);
-  try {
-    if (sha256(readFileSync(file)) !== name) throw new Error("its bytes aren't the checksum it is named by");
-    await r2Put(`blobs/${name}`, file, type, "public, max-age=31536000, immutable");
-    hosted.add(name);
-    uploaded += 1;
-  } catch (error) {
-    console.error(`blobs/${name}: ${(error as Error).message}`);
-    failed = true;
+const missing = [...local].filter(([name]) => !hosted.has(name));
+const already = local.size - missing.length;
+let next = 0;
+async function uploader() {
+  while (next < missing.length) {
+    const [name, type] = missing[next++];
+    const file = join(BLOBS, name);
+    try {
+      if (sha256(readFileSync(file)) !== name) throw new Error("its bytes aren't the checksum it is named by");
+      await r2Put(`blobs/${name}`, file, type, "public, max-age=31536000, immutable");
+      hosted.add(name);
+      uploaded += 1;
+    } catch (error) {
+      console.error(`blobs/${name}: ${(error as Error).message}`);
+      failed = true;
+    }
   }
 }
+await Promise.all(Array.from({ length: 16 }, uploader));
 
 /** Drops each record whose blob isn't up, from one of the work files the index is built from. */
 function forget(name: string, groups: (data: any) => Record<string, any>[], blobOf: (record: any) => string | undefined) {

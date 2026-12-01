@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -30,10 +30,19 @@ async function access() {
   return credentials;
 }
 
-function curl(args, user) {
-  return execFileSync("curl", ["--silent", "--show-error", "--aws-sigv4", "aws:amz:auto:s3", "-K", "-", ...args], {
-    input: `user = "${user}"\n`,
-    maxBuffer: 1024 * 1024 * 1024,
+function curl(args, user): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const child = spawn("curl", ["--silent", "--show-error", "--aws-sigv4", "aws:amz:auto:s3", "-K", "-", ...args]);
+    const out: Buffer[] = [];
+    const err: Buffer[] = [];
+    child.stdout.on("data", (chunk) => out.push(chunk));
+    child.stderr.on("data", (chunk) => err.push(chunk));
+    child.on("error", reject);
+    child.on("close", (code) => {
+      if (code === 0) resolve(Buffer.concat(out));
+      else reject(new Error(`curl exited ${code}: ${Buffer.concat(err).toString().trim()}`));
+    });
+    child.stdin.end(`user = "${user}"\n`);
   });
 }
 
@@ -41,7 +50,7 @@ const keyPath = (key) => key.split("/").map(encodeURIComponent).join("/");
 
 export async function r2Get(key) {
   const { endpoint, user, bucket } = await access();
-  const output = curl(
+  const output = await curl(
     ["-H", `x-amz-content-sha256: ${EMPTY}`, "-w", "\n%{http_code}", `${endpoint}/${keyPath(key)}`],
     user,
   );
@@ -56,10 +65,10 @@ export async function r2Get(key) {
 /** Whether the bucket holds `key`, asking for its headers only, so a large object isn't downloaded to find out. */
 export async function r2Head(key) {
   const { endpoint, user, bucket } = await access();
-  const output = curl(
+  const output = (await curl(
     ["--head", "-o", "/dev/null", "-H", `x-amz-content-sha256: ${EMPTY}`, "-w", "%{http_code}", `${endpoint}/${keyPath(key)}`],
     user,
-  ).toString();
+  )).toString();
   const status = Number(output.trim().slice(-3));
   if (status === 404) return false;
   if (status !== 200) throw new Error(`${bucket}/${key} answered ${status}`);
@@ -69,7 +78,7 @@ export async function r2Head(key) {
 export async function r2Put(key, file, type, cacheControl) {
   const { endpoint, user, bucket } = await access();
   const sha = createHash("sha256").update(readFileSync(file)).digest("hex");
-  const output = curl(
+  const output = (await curl(
     [
       "--upload-file",
       file,
@@ -84,7 +93,7 @@ export async function r2Put(key, file, type, cacheControl) {
       `${endpoint}/${keyPath(key)}`,
     ],
     user,
-  ).toString();
+  )).toString();
   const status = Number(output.slice(output.lastIndexOf("\n") + 1));
   if (status !== 200) throw new Error(`putting ${bucket}/${key} answered ${status}: ${output.slice(0, 300)}`);
 }
@@ -96,7 +105,7 @@ export async function r2List(prefix) {
   let token = "";
   for (;;) {
     const query = `list-type=2&prefix=${encodeURIComponent(prefix)}${token ? `&continuation-token=${encodeURIComponent(token)}` : ""}`;
-    const output = curl(["-H", `x-amz-content-sha256: ${EMPTY}`, "-w", "\n%{http_code}", `${endpoint}?${query}`], user).toString();
+    const output = (await curl(["-H", `x-amz-content-sha256: ${EMPTY}`, "-w", "\n%{http_code}", `${endpoint}?${query}`], user)).toString();
     const split = output.lastIndexOf("\n");
     const status = Number(output.slice(split + 1));
     const body = output.slice(0, split);
