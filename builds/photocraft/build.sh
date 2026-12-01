@@ -27,6 +27,7 @@ bash packaging/web/package.sh --skip-build
 SITE="$(find "$CARGO_TARGET_DIR/web-package" -mindepth 1 -maxdepth 1 -type d -name 'photocraft-web-*')"
 [[ -f "$SITE/index.html" ]]
 cp -R "$SITE/." "$OUT/"
+if [[ -d "$OUT/snippets" && ! -d "$OUT/app/snippets" ]]; then cp -R "$OUT/snippets" "$OUT/app/snippets"; fi
 cp LICENSE-MIT LICENSE-APACHE NOTICE "$OUT/"
 cp assets/app-icon/hicolor/256x256/apps/ai.storyteller.photocraft.png "$OUT/logo.png"
 rm -f "$OUT/.trunk-lock"
