@@ -24,62 +24,13 @@ const safePath = (path) =>
   typeof path === "string" && path !== "" && !path.includes("\\") && !path.includes(":") &&
   path.split("/").every((part) => part !== "" && part !== "." && part !== "..");
 
-/**
- * The platforms Misty runs an app's local server on, confined by the OS (`app_server.rs` in misty's
- * `src-tauri/features/apps`). Windows waits until it runs in an AppContainer there.
- */
+/** The platforms Misty runs on, for the command-line Tools it runs. */
 export const PLATFORMS = new Set([
   "macos-aarch64",
   "macos-x86_64",
   "linux-x86_64",
   "linux-aarch64",
 ]);
-export const MAX_SERVER_BYTES = 1024 * 1024 * 1024;
-const SERVER_PLACEHOLDERS = new Set(["{port}", "{data}", "{parent}"]);
-
-function serverProblems(app, upstream) {
-  const problems = [];
-  const need = (ok, text) => ok || problems.push(`${app?.id ?? "?"}: ${text}`);
-  const server = app.server_program;
-  need(app.manifest?.server === true, "an app with a server_program says server: true in its manifest");
-  need(
-    typeof server?.program === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(server.program),
-    "server_program.program must be the program's file name, without a folder or extension",
-  );
-  const args = Array.isArray(server?.args) ? server.args : [];
-  need(
-    Array.isArray(server?.args) && args.length <= 24 &&
-      args.every((arg) => typeof arg === "string" && arg.length <= 100 && (!arg.includes("{") || SERVER_PLACEHOLDERS.has(arg))),
-    "server_program.args must be a few short arguments, with {port}, {data} and {parent} only as whole arguments",
-  );
-  need(args.includes("{port}"), "server_program.args must take the port Misty picks as {port}");
-  need(typeof server?.ready === "string" && server.ready.length > 0 && server.ready.length <= 100, "server_program.ready must be the line its log prints once it serves");
-  const reserved = new Set(["PATH", "HOME", "TMPDIR", "TMP", "TEMP", "LANG", "IFS"]);
-  need(
-    server?.env === undefined ||
-      (typeof server.env === "object" &&
-        Object.entries(server.env).every(
-          ([key, value]) =>
-            /^[A-Z0-9_]{1,64}$/.test(key) && !reserved.has(key) && !key.startsWith("LD_") && !key.startsWith("DYLD_") &&
-            typeof value === "string" && value.length <= 200,
-        )),
-    "server_program.env may set only the maker's own plain variables",
-  );
-  const builds = Object.entries(server?.builds ?? {});
-  need(builds.length > 0, "server_program needs a build for at least one platform");
-  for (const [platform, build] of builds) {
-    need(PLATFORMS.has(platform), `server_program platform ${platform} isn't one Misty runs on`);
-    need(
-      typeof build?.url === "string" &&
-        build.url.startsWith(`https://github.com/${upstream}/releases/download/`) &&
-        (build.url.endsWith(".zip") || build.url.endsWith(".tar.gz")),
-      `server_program ${platform} must be the maker's own .zip or .tar.gz release asset`,
-    );
-    need(typeof build?.sha256 === "string" && SHA256.test(build.sha256), `server_program ${platform} needs its sha256`);
-    need(Number.isInteger(build?.size) && build.size > 0 && build.size <= MAX_SERVER_BYTES, `server_program ${platform} size must be within the limit`);
-  }
-  return problems;
-}
 
 export const SCRIPTS_ORIGIN = "https://registry.mistysys.com/files/";
 /** Where every blob is served: a file named by the sha256 of its exact bytes, uploaded once and never replaced. */
@@ -226,8 +177,7 @@ export function entryProblems(app, { local = false } = {}) {
     need(CATEGORIES.has(manifest.category), `manifest category must be one of ${[...CATEGORIES].join(", ")}`);
     problems.push(...briefProblems(manifest, app?.id));
   }
-  if (app?.server_program !== undefined) problems.push(...serverProblems(app, upstream));
-  need(app?.server_program !== undefined || app?.manifest?.server === undefined, "manifest server needs the app's server_program");
+  need(app?.server_program === undefined && app?.manifest?.server === undefined, "Misty runs no app's own server");
   need(Array.isArray(app?.add_copies) && app.add_copies.every((c) => safePath(c?.from) && safePath(c?.to)), "add_copies must be paths inside the bundle");
   need(app?.add_files === undefined || Array.isArray(app.add_files), "add_files must be a list");
   for (const file of Array.isArray(app?.add_files) ? app.add_files : []) {
@@ -355,6 +305,10 @@ export function speechProblems(entry, group) {
 const POOLINGS = new Set(["mean", "first", "pooled"]);
 const TEXT_KEYS = new Set(["model", "query_prefix", "passage_prefix", "max_tokens", "pad_to_max", "attend_padding", "output", "pooling"]);
 const PICTURE_KEYS = new Set(["model", "input", "output", "pooling", "size", "mean", "std"]);
+const SPEECH_KEYS = new Set(["prefill", "decode", "predictor", "codec", "rate", "max_frames", "temperature", "top_k", "repetition_penalty", "voices", "languages"]);
+const VOICE_KEYS = new Set(["key", "speaker", "name", "gender", "language"]);
+/** The files a voice model's tables and configs are read from, besides the four it runs. */
+const SPEECH_ROLES = ["config", "speakers", "vocab", "merges", "codes", "text_embedding", "text_projection_1_weight", "text_projection_1_bias", "text_projection_2_weight", "text_projection_2_bias"];
 const isTriple = (value, positive) =>
   Array.isArray(value) && value.length === 3 && value.every((one) => typeof one === "number" && (!positive || one > 0));
 
@@ -362,15 +316,17 @@ const isTriple = (value, positive) =>
  * Problems with a model's `recipe`, which tells `misty-models` (misty's `src-tauri/features/models/runtime`) how to run
  * it, so a new model needs no new Misty: `text` (which file, query and passage prefixes, most tokens, padding, which
  * output and how to pool it), `picture` (which file, input and output names, pooling, and size, mean and std when its
- * `preprocessor` doesn't say), and `label`, the phrase a picture's labels are written into (`{}` for the label).
+ * `preprocessor` doesn't say), `label`, the phrase a picture's labels are written into (`{}` for the label), and
+ * `speech`, a voice model's talker, code predictor and codec decoder, how it samples, its voices (each kept under a
+ * `key` an agent saves) and the language each language code is spoken in.
  */
 function recipeProblems(recipe, files, tasks, need) {
   const shaped = recipe && typeof recipe === "object" && !Array.isArray(recipe);
   need(shaped, "needs its recipe");
   if (!shaped) return;
   need(
-    Object.keys(recipe).every((key) => ["text", "picture", "label", "caption"].includes(key)),
-    "a recipe holds only text, picture, label and caption",
+    Object.keys(recipe).every((key) => ["text", "picture", "label", "caption", "speech"].includes(key)),
+    "a recipe holds only text, picture, label, caption and speech",
   );
   const roles = new Set(Object.keys(files ?? {}));
   const text = recipe.text;
@@ -412,11 +368,31 @@ function recipeProblems(recipe, files, tasks, need) {
     need(Number.isInteger(recipe.caption.start_token) && Number.isInteger(recipe.caption.end_token), "recipe.caption names its start_token and end_token");
   }
   need(recipe.label === undefined || (text !== undefined && picture !== undefined), "labels need both text and picture in the recipe");
+  need(has("speak") === (recipe.speech !== undefined), "a model speaks exactly when its recipe has speech");
+  const speech = recipe.speech;
+  if (speech !== undefined) {
+    need(Object.keys(recipe).length === 1, "a voice model's recipe holds only speech");
+    need(speech && typeof speech === "object" && Object.keys(speech).every((key) => SPEECH_KEYS.has(key)), `recipe.speech holds only ${[...SPEECH_KEYS].join(", ")}`);
+    for (const role of ["prefill", "decode", "predictor", "codec"]) {
+      need(roles.has(speech?.[role] ?? role), `recipe.speech.${role} must name one of its files' roles`);
+    }
+    const voices = Array.isArray(speech?.voices) ? speech.voices : [];
+    need(voices.length > 0, "recipe.speech lists its voices");
+    need(
+      voices.every((voice) => voice && Object.keys(voice).every((key) => VOICE_KEYS.has(key)) && ["key", "speaker", "name"].every((key) => typeof voice[key] === "string" && voice[key] !== "")),
+      "each voice has its key, speaker and name",
+    );
+    need(new Set(voices.map((voice) => voice?.key)).size === voices.length, "each voice has a key of its own");
+    need(
+      speech?.languages === undefined || Object.entries(speech.languages).every(([code, name]) => LANGUAGE.test(code) && typeof name === "string"),
+      "recipe.speech.languages maps language codes to the model's names for them",
+    );
+  }
 }
 /** What a text or picture model is used for: search by meaning, photo search, and naming what a picture shows. */
-export const MODEL_TASKS = new Set(["embed-text", "embed-picture", "label", "caption"]);
+export const MODEL_TASKS = new Set(["embed-text", "embed-picture", "label", "caption", "speak"]);
 /** The kinds of model Misty lists, each by the task that makes it that kind. */
-export const MODEL_GROUPS = { text: "embed-text", picture: "embed-picture", captions: "caption" };
+export const MODEL_GROUPS = { text: "embed-text", picture: "embed-picture", captions: "caption", voice: "speak" };
 /** The licenses a text or picture model may carry, of those a speech model may. */
 const ONE_MODEL_LICENSES = new Set([...MODEL_LICENSES].filter((license) => license === "MIT" || license === "Apache-2.0"));
 const fileName = (url) => (typeof url === "string" ? url.split("/").pop() : undefined);
@@ -444,7 +420,7 @@ export function modelProblems(entry, group) {
   need(
     Array.isArray(entry?.tasks) && entry.tasks.length > 0 && entry.tasks.every((task) => MODEL_TASKS.has(task)) &&
       new Set(entry.tasks).size === entry.tasks.length,
-    "tasks must be embed-text, embed-picture, label or caption, each once",
+    "tasks must be embed-text, embed-picture, label, caption or speak, each once",
   );
   need(
     !Array.isArray(entry?.tasks) || entry.tasks.includes(MODEL_GROUPS[group]),
@@ -476,7 +452,14 @@ export function modelProblems(entry, group) {
   const runs = [
     ...[recipe.text, recipe.picture].filter(Boolean).map((part) => part.model ?? "model"),
     ...(recipe.caption ? [recipe.caption.encoder ?? "encoder", recipe.caption.decoder ?? "decoder"] : []),
+    ...(recipe.speech ? ["prefill", "decode", "predictor", "codec"].map((role) => recipe.speech[role] ?? role) : []),
   ];
+  if (recipe.speech) {
+    const tables = Array.from({ length: 15 }, (_, group) => `predictor_codes_${group}`);
+    for (const role of [...SPEECH_ROLES, ...tables]) {
+      need(typeof files[role] === "string", `needs its ${role} file`);
+    }
+  }
   const configured = recipe.text || recipe.picture || recipe.caption;
   const tokenized = recipe.text || recipe.caption;
   for (const role of [...(configured ? ["config"] : []), ...(tokenized ? ["tokenizer"] : []), ...runs]) {
@@ -486,7 +469,7 @@ export function modelProblems(entry, group) {
     need(typeof files[role] !== "string" || files[role].endsWith(".onnx"), `its ${role} is an .onnx file`);
   }
   need(
-    group === "captions" || (Number.isInteger(entry?.dimensions) && entry.dimensions > 0),
+    group === "captions" || group === "voice" || (Number.isInteger(entry?.dimensions) && entry.dimensions > 0),
     "dimensions must be the length of what it embeds",
   );
   need(

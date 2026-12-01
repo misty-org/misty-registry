@@ -74,7 +74,7 @@ for (const group of ["hearing", "support"]) {
 }
 // Text and picture models: each entry fit to ship, every id once across them.
 const modelIds = new Set();
-for (const group of ["text", "picture", "captions"]) {
+for (const group of ["text", "picture", "captions", "voice"]) {
   const folder = new URL(`models/${group}/`, root);
   if (!existsSync(folder)) continue;
   for (const name of readdirSync(folder).filter((file) => file.endsWith(".json"))) {

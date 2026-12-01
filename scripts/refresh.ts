@@ -63,31 +63,6 @@ function versioned(manifest, version) {
 
 const BUILDS_URL = (process.env.REGISTRY_BUILDS_URL ?? "").replace(/\/+$/, "");
 
-async function releaseBuilds(upstream, release, names) {
-  const version = release.tag_name.replace(/^v/, "");
-  const builds = {};
-  for (const [platform, pattern] of Object.entries(names ?? {})) {
-    const file = pattern.replace("{version}", version);
-    const build = release.assets.find((candidate) => candidate.name === file);
-    if (!build) throw new Error(`${upstream} ${release.tag_name} has no ${file} for ${platform}`);
-    if (!String(build.digest ?? "").startsWith("sha256:")) throw new Error(`${file} has no checksum from GitHub`);
-    builds[platform] = { url: build.browser_download_url, sha256: build.digest.slice("sha256:".length), size: build.size };
-  }
-  return builds;
-}
-
-async function serverProgramOf(config, upstream, release) {
-  if (!config.server_program) return {};
-  const { builds: names, ...rest } = config.server_program;
-  return { server_program: { ...rest, builds: await releaseBuilds(upstream, release, names) } };
-}
-
-async function releaseAt(upstream, tag) {
-  const response = await fetch(`https://api.github.com/repos/${upstream}/releases/tags/${encodeURIComponent(tag)}`, { headers });
-  if (!response.ok) throw new Error(`${upstream}: release ${tag} answered ${response.status}`);
-  return response.json();
-}
-
 async function built(config) {
   const recipePath = join(root, "builds", config.id, "recipe.json");
   if (!existsSync(recipePath)) throw new Error(`${config.id}: builds/${config.id}/recipe.json is missing`);
@@ -104,8 +79,6 @@ async function built(config) {
   const url = BUILDS_URL
     ? `${BUILDS_URL}/${made.zip}`
     : pathToFileURL(join(root, "work", "builds", made.zip)).href;
-  if (config.server_program && !recipe.ref) throw new Error(`${config.id}: a built app with a server names its release tag as ref`);
-  const server = config.server_program ? await serverProgramOf(config, recipe.upstream, await releaseAt(recipe.upstream, recipe.ref)) : {};
   const entry = {
     id: config.id,
     name: config.name,
@@ -124,7 +97,6 @@ async function built(config) {
     ...(config.icon_render ? { icon_render: config.icon_render } : {}),
     permissions: config.manifest.permissions,
     manifest: versioned(config.manifest, recipe.version),
-    ...server,
     add_copies: config.add_copies ?? [],
     strip_top: config.strip_top ?? false,
     ...(await integrationOf(config, { local: !BUILDS_URL })),
@@ -147,7 +119,6 @@ async function pin(listed) {
   const asset = releaseAsset(release.assets, name, `${config.upstream} ${tag}`);
   if (!String(asset.digest ?? "").startsWith("sha256:")) throw new Error(`${name} has no checksum from GitHub`);
   const raw = `https://raw.githubusercontent.com/${config.upstream}/${encodeURIComponent(tag)}`;
-  const server = await serverProgramOf(config, config.upstream, release);
   // What the release says it is licensed under: both files is a choice of either.
   const mit = await exists(`${raw}/LICENSE-MIT`);
   const apache = await exists(`${raw}/LICENSE-APACHE`);
@@ -178,7 +149,6 @@ async function pin(listed) {
     ...(screenshots.length ? { screenshots } : {}),
     permissions: config.manifest.permissions,
     manifest: versioned(config.manifest, version),
-    ...server,
     add_copies: config.add_copies ?? [],
     strip_top: config.strip_top ?? false,
     // An integration written here (`apps/<id>/integration.js`) gives an app with no tools of its own its MCP tools; Misty

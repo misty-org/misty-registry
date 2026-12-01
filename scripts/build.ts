@@ -135,6 +135,7 @@ export function built({ apps = pinnedApps() } = {}) {
         text: modelEntries("models/text").map(mirrored),
         picture: modelEntries("models/picture").map(mirrored),
         captions: modelEntries("models/captions").map(mirrored),
+        voice: modelEntries("models/voice").map(mirrored),
       }),
       ignore: section("ignore", entries("ignore")),
     },
