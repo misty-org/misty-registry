@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
-import { withAdapters } from "./files.ts";
+import { withIntegrations } from "./files.ts";
 import { r2Get, r2Put } from "./r2.ts";
 
-const current = await withAdapters();
+const current = await withIntegrations();
 if (current.problems.length) throw new Error(current.problems.join("\n"));
 
 let failed = false;

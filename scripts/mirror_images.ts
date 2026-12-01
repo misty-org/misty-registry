@@ -70,8 +70,8 @@ function logins() {
   const crawled = join(root, "work", "crawled");
   const files = (folder: string) =>
     existsSync(folder) ? readdirSync(folder).filter((name) => name.endsWith(".json")).map((name) => JSON.parse(readFileSync(join(folder, name), "utf8"))) : [];
-  for (const file of files(crawled)) for (const kind of ["skills", "templates", "plugins"]) for (const entry of file[kind] ?? []) add(entry);
-  for (const kind of ["skills", "templates", "plugins", "mcps"]) for (const entry of files(join(root, kind))) add(entry);
+  for (const file of files(crawled)) for (const kind of ["skills", "plugins"]) for (const entry of file[kind] ?? []) add(entry);
+  for (const kind of ["skills", "plugins", "mcps"]) for (const entry of files(join(root, kind))) add(entry);
   return [...found].sort();
 }
 

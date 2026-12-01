@@ -11,6 +11,7 @@
     "brief": "MaterialCraft builds procedural materials like Substance Designer: graphs of nodes whose outputs become a material's textures. The Explorer and Library are on the left, the graph in the middle, and the 2D and 3D views and the selected node's properties around it. It opens .sbs, .mcraft and .mcmat files and exports texture outputs (PNG, JPG, TGA, EXR, HDR); in the browser saving and exporting go through the File menu, which saves into the Space.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the session (the package, its graphs with names, and the open graph's nodes and connections) and inspect_ui reads the app's state. Common commands: file.new {name?, template?: empty, pbr or atomics}, graph.node.add {def, at?, params?, label?}, graph.connect {from, fromPort?, to, toPort?}, graph.rename {name}. Read the session after a change to check it.",
     "logo": "logo.png",
     "entry": "index.html",
+    "category": "scene",
     "opens": [],
     "own_origin": true,
     "inline_scripts": true,
@@ -18,10 +19,10 @@
     "permissions": [
       "files"
     ],
-    "mcp": "adapter",
-    "adapter": "misty/adapter.js"
+    "mcp": "integration",
+    "integration": "misty/integration.js"
   },
-  "adapter_shared": "craft",
+  "integration_shared": "craft",
   "add_copies": [
     {
       "from": "snippets",

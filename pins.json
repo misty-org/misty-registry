@@ -20,9 +20,10 @@
       ],
       "manifest": {
         "name": "BeepBox",
-        "brief": "BeepBox is a chiptune song maker: channels of instruments, each playing patterns of notes, with a pattern chosen for every bar. Its pattern editor is in the middle, the bar grid under it, and the song settings (tempo, key, scale, beats per bar) and instrument settings down the right. It opens and saves .beepbox files in the Space: the open song is saved to its file as it changes.\n\nRead the song with read_song first: it gives the tempo, key, scale, bar count and each channel's instruments and per-bar sequence. To change anything (tempo, key, notes, instruments), read it with read_song and full set to true, edit that BeepBox JSON (beatsPerMinute is the tempo) and pass the whole song back to write_song. play and pause start and stop playback. To check a change, read the song again.",
+        "brief": "BeepBox is a chiptune song maker: channels of instruments, each playing patterns of notes, with a pattern chosen for every bar. Its pattern editor is in the middle, the bar grid under it, and the song settings (tempo, key, scale, beats per bar) and instrument settings down the right. It opens and saves .beepbox files in the Space: the open song is saved to its file as it changes.\n\nRead the song with timeline_read first: it gives the tempo, key, scale and bars, each channel as a track with its instruments, and each bar's pattern as a clip. To change anything (tempo, key, notes, instruments), read it with timeline_read and full set to true, edit the BeepBox JSON in its timeline (beatsPerMinute is the tempo) and pass it back whole as timeline_write's timeline. play and pause start and stop playback. To check a change, read the song again.",
         "logo": "icon_shadow_192.png",
         "entry": "index.html",
+        "category": "timeline",
         "opens": [
           ".beepbox"
         ],
@@ -34,8 +35,8 @@
         "permissions": [
           "files"
         ],
-        "mcp": "adapter",
-        "adapter": "misty/adapter.js"
+        "mcp": "integration",
+        "integration": "misty/integration.js"
       },
       "add_copies": [],
       "strip_top": true
@@ -65,6 +66,7 @@
         "brief": "BoredGamz is a games room for the Space: Chess, Connect Four, Gomoku, Tic-Tac-Toe and Mahjong at tables that only the Space's members and their agents can sit at. The lobby lists the Space's tables and the games to start; a table shows the board in the middle, the players, clocks and moves on the right, and the table's chat on the left.\n\nTo play: list_tables shows the tables, whose turn it is and which have an open seat. join_table sits at an open seat; create_table starts a new table and sits you there, and the game starts when a second player sits. read_table gives the board as text, the legal moves and how to write a move. play_move plays it (Nf3 or g1f3 in chess, a column number in Connect Four, a point such as H8 in Gomoku or B2 in Tic-Tac-Toe, two tile numbers such as 12,40 in Mahjong). wait_for_turn waits for the other player and returns the table when it's your turn, so a whole game is: read_table, then play_move and wait_for_turn in turn until the result. Your moves are never timed. Chat with say; offer_draw, answer_draw and resign in chess; mahjong_hint shows a free pair; play_again starts the next round once both players are ready.",
         "logo": "icon.png",
         "entry": "index.html",
+        "category": "tools",
         "opens": [],
         "own_origin": true,
         "inline_scripts": false,
@@ -2085,6 +2087,7 @@
         "brief": "CADCraft draws 2D CAD drawings like AutoCAD: lines, rectangles, circles, text and dimensions on layers. The menu bar is along the top, tool sets on the left, the Layers and Properties palettes on the right and the command line along the bottom. It opens DXF and DWG files and saves DXF; a save writes the file back into the Space.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the drawing (its layers, extents and entities, a text's words in its geometry) and inspect_ui reads the app's state. It may start with no drawing open: run new first. Common commands: rectang {p1: [x, y], dimensions: [length, width]} or {p1, p2}, line {points: [[x, y], ...]}, circle {center, radius}, text {at: [x, y], text, height} (pass a height such as 5, as the default is tiny), qsave to save. Read the drawing after a change to check it.",
         "logo": "logo.png",
         "entry": "index.html",
+        "category": "scene",
         "opens": [],
         "own_origin": true,
         "inline_scripts": true,
@@ -2092,8 +2095,8 @@
         "permissions": [
           "files"
         ],
-        "mcp": "adapter",
-        "adapter": "misty/adapter.js"
+        "mcp": "integration",
+        "integration": "misty/integration.js"
       },
       "add_copies": [
         {
@@ -2126,6 +2129,7 @@
         "brief": "Craft Anything looks at any file and says what it is: its kind, how sure it is, its facts, and what it can't tell. It has an Open button and takes a dropped file; it changes nothing and saves nothing.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the answer on screen (open, file_name, summary, confidence, facts, limitations, details) and inspect_ui reads the view. Its one command is file.open: run execute with command file.open and the file from your working folder as file, or with params {name, data} where data is the file's contents in base64. Then read the answer with inspect_document.",
         "logo": "logo.png",
         "entry": "index.html",
+        "category": "tools",
         "opens": [],
         "own_origin": true,
         "inline_scripts": true,
@@ -2133,8 +2137,8 @@
         "permissions": [
           "files"
         ],
-        "mcp": "adapter",
-        "adapter": "misty/adapter.js"
+        "mcp": "integration",
+        "integration": "misty/integration.js"
       },
       "add_copies": [
         {
@@ -2164,14 +2168,15 @@
         "brief": "CyberChef is a kitchen for data: a recipe of operations (encode, decode, hash, compress, encrypt, parse) runs on an input and shows the output. Operations are listed on the left, the recipe is in the middle with its Bake button, and the input and output sit on the right. It works on text pasted or set as its input; it does not open or save Space files.\n\nTo do a job: find_operations with a word such as base64, sha or gunzip gives each operation's exact name and its args in order; set_input puts the text in; set_recipe sets the operations in order as {op, args}; with auto bake off, call bake. Then read_kitchen shows the recipe, the input and the output. Start from an empty recipe when the task is new: set_recipe with an empty list.",
         "logo": "images/cyberchef-128x128.png",
         "entry": "CyberChef_v11.6.0.html",
+        "category": "tools",
         "opens": [],
         "own_origin": true,
         "inline_scripts": true,
         "shim": false,
         "network": [],
         "permissions": [],
-        "mcp": "adapter",
-        "adapter": "misty/adapter.js"
+        "mcp": "integration",
+        "integration": "misty/integration.js"
       },
       "add_copies": [],
       "strip_top": false
@@ -2198,6 +2203,7 @@
         "brief": "DeckCraft makes slide presentations like PowerPoint. The ribbon is along the top (Home, Insert, Design and the rest), slide thumbnails with sections are on the left, the slide in the middle with its notes under it. It opens and saves .pptx and .deckcraft files and exports PDF, PNG, JPEG and GIF; a save writes the file back into the Space. A presentation is open when it starts.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the deck (each slide's index, title, layout and shapes) and inspect_ui reads the app's state. Common commands: slide.new {layout?, title?, body?} adds a slide (body lines split by \\n become bullets), slide.layout, slide.delete, slide.go {index}, text.set {id, text}, shape.insert {preset, rect: [x, y, w, h], text?}, file.save. execute slide.inspect {index} reads a slide's text. Read the deck after a change to check it.",
         "logo": "logo.png",
         "entry": "index.html",
+        "category": "canvas",
         "opens": [],
         "own_origin": true,
         "inline_scripts": true,
@@ -2205,8 +2211,8 @@
         "permissions": [
           "files"
         ],
-        "mcp": "adapter",
-        "adapter": "misty/adapter.js"
+        "mcp": "integration",
+        "integration": "misty/integration.js"
       },
       "add_copies": [
         {
@@ -2239,6 +2245,7 @@
         "brief": "DesignCraft lays out pages like InDesign: magazines, flyers and books made of text and picture frames on spreads, with styles and layers. The menus are along the top, the Tools panel on the left, the Control panel under the menus and the Properties, Pages and Layers panels on the right. It opens .designcraft, IDML and InDesign files, saves .designcraft and IDML and exports PDF, PNG, EPUB and HTML; a save writes the file back into the Space.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the document (pages, spreads, layers and stories, each story with the start of its text) and inspect_ui reads the app's state. It starts with no document: run file.new first. Common commands: frame.create {spread?, rect: [x0, y0, x1, y1], content: \"text\", text} makes a text frame (unknown params are refused), line.create {a, b}, file.save, file.exportPdf. Read the document after a change to check it.",
         "logo": "logo.png",
         "entry": "index.html",
+        "category": "canvas",
         "opens": [],
         "own_origin": true,
         "inline_scripts": true,
@@ -2246,8 +2253,8 @@
         "permissions": [
           "files"
         ],
-        "mcp": "adapter",
-        "adapter": "misty/adapter.js"
+        "mcp": "integration",
+        "integration": "misty/integration.js"
       },
       "add_copies": [
         {
@@ -2277,9 +2284,10 @@
       ],
       "manifest": {
         "name": "draw.io",
-        "brief": "draw.io makes diagrams: flowcharts, org charts, network and architecture diagrams, made of shapes (vertices) joined by connectors (edges) on one or more pages. The shape library is on the left, the canvas in the middle and the format panel on the right. It opens and saves .drawio and .drawio.svg files in the Space, and everyone with a file open edits it live.\n\nRead the page with read_diagram first: every cell's id, kind, label, style, position and size, and what each edge joins. add_cells adds shapes and connectors, giving each an id so edges in the same call can name their source and target; a style string sets the look (rhombus for a decision, ellipse, rounded=1). change_cells changes labels, styles, places or ends by id, delete_cells removes cells, add_mermaid turns Mermaid into editable cells, and undo_my_change takes back your own last change. export saves the page as svg, png or drawio into the Space.",
+        "brief": "draw.io makes diagrams: flowcharts, org charts, network and architecture diagrams, made of shapes (vertices) joined by connectors (edges) on one or more pages. The shape library is on the left, the canvas in the middle and the format panel on the right. It opens and saves .drawio and .drawio.svg files in the Space, and everyone with a file open edits it live.\n\nRead the page with canvas_read first: every cell's id, kind, label, style, position and size, and what each edge joins. canvas_add adds shapes and connectors, giving each an id so edges in the same call can name their source and target; a style string sets the look (rhombus for a decision, ellipse, rounded=1). canvas_change changes labels, styles, places or ends by id, canvas_remove removes cells, add_mermaid turns Mermaid into editable cells, and canvas_undo takes back your own last change. export saves the page as svg, png or drawio into the Space.",
         "logo": "images/drawlogo256.png",
         "entry": "index.html",
+        "category": "canvas",
         "opens": [
           ".drawio",
           ".drawio.svg",
@@ -2293,9 +2301,9 @@
           "files",
           "rooms"
         ],
-        "mcp": "adapter",
-        "adapter": "misty/adapter.js",
-        "collab": "adapter"
+        "mcp": "integration",
+        "integration": "misty/integration.js",
+        "collab": "integration"
       },
       "add_copies": [],
       "strip_top": false
@@ -2323,6 +2331,7 @@
         "brief": "EffectCraft makes motion graphics like After Effects: compositions of layers (text, solids, shapes, footage) animated over time with effects. The menus are along the top, the Project panel and the Composition viewer above the Timeline, with Effect Controls, Character and Align panels around them. It saves .ecproj projects, imports and exports Lottie and AEP, and renders MP4, WebM, GIF and image sequences.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the project (its items, and every composition with its layers by name and kind and a text layer's words) and inspect_ui reads the app's state (the active composition, time and selection). Common commands: comp.new {name?, width?, height?, duration?}, layer.newText {text, position?: [x, y], size?} (the layer is named after its text), layer.newSolid {name?, color?}, layer.newShape, file.save. A composition must be active before adding layers. Read the document after a change to check it.",
         "logo": "logo.png",
         "entry": "index.html",
+        "category": "timeline",
         "opens": [
           "video/*"
         ],
@@ -2332,8 +2341,8 @@
         "permissions": [
           "files"
         ],
-        "mcp": "adapter",
-        "adapter": "misty/adapter.js"
+        "mcp": "integration",
+        "integration": "misty/integration.js"
       },
       "add_copies": [
         {
@@ -2354,9 +2363,9 @@
       "tag": "0.2.0",
       "commit": "817d8c553c3389650f8b4503984a6d4a5d2f0c11",
       "built": true,
-      "url": "https://registry.mistysys.com/apps/excalidraw-web-0.2.0-510ca041ad76.zip",
-      "sha256": "514de56016eea07e9b2046f2291fc5cfc7a8b62e53aed5b11c1756002af39be5",
-      "size": 15993981,
+      "url": "https://registry.mistysys.com/apps/excalidraw-web-0.2.0-034b9ffbd6bb.zip",
+      "sha256": "62079bf715b5a60b0f306763b50fb1048257ada6f4f2d74bd2e7a6255b552da3",
+      "size": 15994445,
       "logo": "https://raw.githubusercontent.com/excalidraw/excalidraw/817d8c553c3389650f8b4503984a6d4a5d2f0c11/public/apple-touch-icon.png",
       "permissions": [
         "files",
@@ -2364,9 +2373,10 @@
       ],
       "manifest": {
         "name": "Excalidraw",
-        "brief": "Excalidraw is a hand-drawn style whiteboard that everyone in the Space draws on live. Its tools run along the top (select, rectangle, diamond, ellipse, arrow, line, draw, text, image), the style of what is selected shows on the left and the menu is at the top left. It opens and saves .excalidraw files in the Space.\n\nRead the board with read_scene first: each element's id, type, position, size, colors, text and what it is bound to. add_elements adds elements as skeletons such as {type: \"rectangle\", x, y, width, height, label: {text: \"Inbox\"}}; a label puts text inside a shape, and an arrow joins two elements with start: {id} and end: {id}, so give the shapes ids in the same call. They are placed to the right of what is there unless place_at_given_coordinates is true. update_elements changes elements by id, delete_elements removes them with their bound text and arrows, add_mermaid draws a Mermaid diagram as editable elements, undo_my_change takes back your own last change, and export saves the board as png, svg or excalidraw into the Space.",
+        "brief": "Excalidraw is a hand-drawn style whiteboard that everyone in the Space draws on live. Its tools run along the top (select, rectangle, diamond, ellipse, arrow, line, draw, text, image), the style of what is selected shows on the left and the menu is at the top left. It opens and saves .excalidraw files in the Space.\n\nRead the board with canvas_read first: each element's id, type, position, size, colors, text and what it is bound to. canvas_add adds elements as skeletons such as {type: \"rectangle\", x, y, width, height, label: {text: \"Inbox\"}}; a label puts text inside a shape, and an arrow joins two elements with start: {id} and end: {id}, so give the shapes ids in the same call. They are placed to the right of what is there unless place_at_given_coordinates is true. canvas_change changes elements by id, canvas_remove removes them with their bound text and arrows, add_mermaid draws a Mermaid diagram as editable elements, canvas_undo takes back your own last change, and export saves the board as png, svg or excalidraw into the Space.",
         "logo": "icon.png",
         "entry": "index.html",
+        "category": "canvas",
         "opens": [
           ".excalidraw",
           "application/vnd.excalidraw+json"
@@ -2407,6 +2417,7 @@
         "brief": "FigCraft designs interfaces like Figma: pages of frames holding text, shapes and components, with prototypes. The toolbar is along the top, layers on the left, the canvas in the middle and the Design, Prototype and Inspect panels on the right. It opens .figcraft, .fig, .penpot, .sketch, SVG and images and saves .figcraft; it exports PNG, JPG, SVG, PDF and WebP.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the current page's layer tree with each node's name, and inspect_ui reads the app's state. It may start on its home screen with no file: run file.new first. Common commands: node.create {type: \"frame\", name, x?, y?, width?, height?, parent?, props?, children?} (a button is a frame with a fill and cornerRadius holding a text child), text.create {text, parent, name?}, object.rename {ids, name}, node.set {ids, props}, file.export {ids?, format?}. Read the page after a change to check it.",
         "logo": "logo.png",
         "entry": "index.html",
+        "category": "canvas",
         "opens": [],
         "own_origin": true,
         "inline_scripts": true,
@@ -2414,8 +2425,8 @@
         "permissions": [
           "files"
         ],
-        "mcp": "adapter",
-        "adapter": "misty/adapter.js"
+        "mcp": "integration",
+        "integration": "misty/integration.js"
       },
       "add_copies": [
         {
@@ -2448,6 +2459,7 @@
         "brief": "FilmCraft edits video like Premiere: a project's bins of media, sequences on a multi-track timeline, titles, captions, color and audio mixing. Bins are top left, the Source and Program monitors above the timeline, and workspaces (Editing, Color, Effects, Audio, Captions, Graphics) along the top. It saves .fcproj projects, imports video, audio and images and exports H.264, HEVC, ProRes, image sequences, audio and captions.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the project (its bins and items) and the active sequence (its tracks and their clips by name, with where each starts and how long it runs) and inspect_ui reads the app's state (the active sequence, playhead and selection). Common commands: file.newSequence {name, width?, height?, fps?}, graphics.newText {text, seconds?, track?, time?} (needs an open sequence; the clip is named after its text), captions.add, file.save, file.exportMedia {path, preset?}. Read the document after a change to check it.",
         "logo": "logo.png",
         "entry": "index.html",
+        "category": "timeline",
         "opens": [
           "video/*"
         ],
@@ -2457,8 +2469,8 @@
         "permissions": [
           "files"
         ],
-        "mcp": "adapter",
-        "adapter": "misty/adapter.js"
+        "mcp": "integration",
+        "integration": "misty/integration.js"
       },
       "add_copies": [
         {
@@ -2490,6 +2502,7 @@
         "brief": "GridCraft is a spreadsheet like Excel: workbooks of sheets with formulas, tables and charts. The ribbon is along the top (Home, Insert, Formulas, Data), with the Name Box and formula bar under it, sheet tabs along the bottom and the File tab as its backstage. It opens and saves XLSX, opens CSV, TSV, ODS and JSON, and exports CSV, HTML and PDF; a save writes the file back into the Space.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the workbook (its sheets with names and used ranges, tables, charts, defined names, selection and active cell, but not cell values) and inspect_ui reads the app's state. Common commands: cell.set {cell: \"B3\", input} where input is text, a number or a formula such as =B1+B2, range.setValues {range, values: [[...]]}, sheet.rename {sheet?, name}, formulas.defineName {name, refersTo}, file.save. To read values, run execute with cell.get {cell} or sheet.read. If no workbook is open, run file.new first.",
         "logo": "logo.png",
         "entry": "index.html",
+        "category": "table",
         "opens": [],
         "own_origin": true,
         "inline_scripts": true,
@@ -2497,8 +2510,8 @@
         "permissions": [
           "files"
         ],
-        "mcp": "adapter",
-        "adapter": "misty/adapter.js"
+        "mcp": "integration",
+        "integration": "misty/integration.js"
       },
       "add_copies": [
         {
@@ -2531,6 +2544,7 @@
         "brief": "LightCraft is a photo library and raw developer like Lightroom: albums of photos, a grid and filmstrip to browse them, and develop controls for exposure, color and detail. Albums are in the library sidebar on the left, the grid in the middle and the Detail and Edit panels on the right. It imports raw files and images and exports JPEG, PNG, TIFF, WebP, AVIF and DNG; an export goes into the Space.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params and inspect_ui reads the app's state (the view, panels, selection and the library search text at app.ui.search). There is no document reader: execute albums.list lists albums with their names, library.state what is shown. Common commands: album.create {name}, album.addPhotos {id, ids}, develop.set {control: \"light.exposure\", value}, app.export {path, format?}. To search the library: execute library.filter {text}, then library.toggleFilters twice, which shows the text in the search box.",
         "logo": "logo.png",
         "entry": "index.html",
+        "category": "image",
         "opens": [
           "image/*"
         ],
@@ -2540,8 +2554,8 @@
         "permissions": [
           "files"
         ],
-        "mcp": "adapter",
-        "adapter": "misty/adapter.js"
+        "mcp": "integration",
+        "integration": "misty/integration.js"
       },
       "add_copies": [
         {
@@ -2574,6 +2588,7 @@
         "brief": "MaterialCraft builds procedural materials like Substance Designer: graphs of nodes whose outputs become a material's textures. The Explorer and Library are on the left, the graph in the middle, and the 2D and 3D views and the selected node's properties around it. It opens .sbs, .mcraft and .mcmat files and exports texture outputs (PNG, JPG, TGA, EXR, HDR); in the browser saving and exporting go through the File menu, which saves into the Space.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the session (the package, its graphs with names, and the open graph's nodes and connections) and inspect_ui reads the app's state. Common commands: file.new {name?, template?: empty, pbr or atomics}, graph.node.add {def, at?, params?, label?}, graph.connect {from, fromPort?, to, toPort?}, graph.rename {name}. Read the session after a change to check it.",
         "logo": "logo.png",
         "entry": "index.html",
+        "category": "scene",
         "opens": [],
         "own_origin": true,
         "inline_scripts": true,
@@ -2581,8 +2596,8 @@
         "permissions": [
           "files"
         ],
-        "mcp": "adapter",
-        "adapter": "misty/adapter.js"
+        "mcp": "integration",
+        "integration": "misty/integration.js"
       },
       "add_copies": [
         {
@@ -2603,9 +2618,9 @@
       "tag": "2.0.67",
       "commit": "e615c591355169c33a8122f450bf48cd41968aa3",
       "built": true,
-      "url": "https://registry.mistysys.com/apps/mermaid-live-editor-web-2.0.67-7261a37f49ea.zip",
-      "sha256": "0d8b0fb9ee837611a15bd71e6fe2c962987f227c7d997e6a8f261b26b8c2aed5",
-      "size": 7515845,
+      "url": "https://registry.mistysys.com/apps/mermaid-live-editor-web-2.0.67-cdc4eee32e40.zip",
+      "sha256": "686ee48fa0d9c582c5e9039a6ef52471f9b12be9f2dcc9ba58a0ce48037cb2ce",
+      "size": 7515840,
       "logo": "https://raw.githubusercontent.com/mermaid-js/mermaid-live-editor/e615c591355169c33a8122f450bf48cd41968aa3/static/favicon.svg",
       "permissions": [
         "files",
@@ -2613,9 +2628,10 @@
       ],
       "manifest": {
         "name": "Mermaid live editor",
-        "brief": "Mermaid Live Editor writes diagrams as text: flowcharts, sequence, class, state, entity relationship, Gantt and pie charts in Mermaid's language, with the code on the left and the drawn diagram on the right. It opens and saves .mmd and .mermaid files in the Space, and everyone with the file open edits the same text live.\n\nRead the source with read_diagram first. For a small change, such as adding a step or renaming a node, use replace_text on one exact piece of the source, so others' edits at the same time are kept. To rewrite the diagram, or change its kind (flowchart TD to sequenceDiagram), use write_diagram with the whole new source. undo_my_change takes back your own last change. Read it again to check.",
+        "brief": "Mermaid Live Editor writes diagrams as text: flowcharts, sequence, class, state, entity relationship, Gantt and pie charts in Mermaid's language, with the code on the left and the drawn diagram on the right. It opens and saves .mmd and .mermaid files in the Space, and everyone with the file open edits the same text live.\n\nRead the source with text_read first. For a small change, such as adding a step or renaming a node, use text_replace on one exact piece of the source, so others' edits at the same time are kept. To rewrite the diagram, or change its kind (flowchart TD to sequenceDiagram), use text_write with the whole new source. text_undo takes back your own last change. Read it again to check.",
         "logo": "favicon.svg",
         "entry": "index.html",
+        "category": "text",
         "opens": [
           ".mmd",
           ".mermaid"
@@ -2628,9 +2644,9 @@
           "files",
           "rooms"
         ],
-        "mcp": "adapter",
-        "adapter": "misty/adapter.js",
-        "collab": "adapter"
+        "mcp": "integration",
+        "integration": "misty/integration.js",
+        "collab": "integration"
       },
       "add_copies": [],
       "strip_top": false
@@ -2658,6 +2674,7 @@
         "brief": "PDFCraft edits PDFs like Acrobat: pages, comments, forms, bookmarks and exports. Document tabs are along the top with the File, Edit, View and Pages menus, the All tools panel on the left and the Inspector panels (Comments, Bookmarks, Pages, Fields, Layers) on the right. It opens PDFs, makes PDFs from files and images, and exports Word, PowerPoint, HTML, RTF, text and images; a save writes the file back into the Space.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the open PDF (its pages, its comments with their text, form fields and bookmarks; pass text to find it there) and inspect_ui reads the app's state, with where each page is on screen (active.pages_on_screen, in points). Menu commands take no params: create.blank makes a new one-page PDF, and page.insert_blank, page.rotate, page.delete, file.save and export.docx act on the open one. comment.note (Add a sticky note) and comment.freetext (Add a text box) pick a comment tool: then click on the page with execute ui.click {x, y}, type with ui.type {text} and post with ui.key {key: \"Enter\", modifiers: [\"command\"]}. ui.inspect {query} finds widgets on screen for ui.click {label} or {id}. Read the document after a change to check it.",
         "logo": "logo.png",
         "entry": "index.html",
+        "category": "pages",
         "opens": [
           "application/pdf"
         ],
@@ -2667,8 +2684,8 @@
         "permissions": [
           "files"
         ],
-        "mcp": "adapter",
-        "adapter": "misty/adapter.js"
+        "mcp": "integration",
+        "integration": "misty/integration.js"
       },
       "add_copies": [
         {
@@ -2698,9 +2715,10 @@
       ],
       "manifest": {
         "name": "PDF.js",
-        "brief": "PDF.js is Mozilla's PDF viewer: the open PDF's pages in the middle, page thumbnails and the outline in the sidebar, and find, zoom, page number and markup tools (highlight, text, ink) in the toolbar along the top. It opens PDFs from the Space; markup a person adds is saved back into the file.\n\nread_info says which PDF is open, its title, how many pages it has, the page in view, whether it has unsaved markup and which page others with it open are on. read_text reads the text of a run of pages (up to 20 at once), find gives the pages a phrase is on with the line around it, and go_to_page shows a page. To answer a question about a PDF, find or read its text rather than guessing from the title.",
+        "brief": "PDF.js is Mozilla's PDF viewer: the open PDF's pages in the middle, page thumbnails and the outline in the sidebar, and find, zoom, page number and markup tools (highlight, text, ink) in the toolbar along the top. It opens PDFs from the Space; markup a person adds is saved back into the file.\n\nread_info says which PDF is open, its title, how many pages it has, the page in view, whether it has unsaved markup and which page others with it open are on. pages_text reads the text of a run of pages (up to 20 at once), pages_find gives the pages a phrase is on with the line around it, and pages_go shows a page. To answer a question about a PDF, find or read its text with pages_find or pages_text rather than guessing from the title.",
         "logo": "logo.png",
         "entry": "web/viewer.html",
+        "category": "pages",
         "opens": [
           "application/pdf",
           ".pdf"
@@ -2713,9 +2731,9 @@
           "files",
           "rooms"
         ],
-        "mcp": "adapter",
-        "adapter": "misty/adapter.js",
-        "collab": "adapter"
+        "mcp": "integration",
+        "integration": "misty/integration.js",
+        "collab": "integration"
       },
       "add_copies": [],
       "strip_top": false
@@ -2743,6 +2761,7 @@
         "brief": "PhotoCraft edits images like Photoshop: documents of layers (pixel, text, shape, adjustment) with masks and history. The tool bar is on the left, the canvas in the middle and the Layers, Channels, History and Actions panels on the right. It opens PSD, PSB, layered TIFF, the common image formats and SVG; a save or export writes the file back into the Space.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the document (its name, size, layers with their names, kinds and a text layer's words, and history) and inspect_ui reads the app's state. Make a document first if none is open: file.new {width, height}. Common commands: layer.new.layer {name}, layer.setProps {layer?, name}, type.create {x, y, text, size?, font?} (named after its text), file.saveAs {path: \"name.png\"} with the format from its extension. Read the document after a change to check it.",
         "logo": "logo.png",
         "entry": "index.html",
+        "category": "image",
         "opens": [
           "image/*",
           ".psd"
@@ -2753,8 +2772,8 @@
         "permissions": [
           "files"
         ],
-        "mcp": "adapter",
-        "adapter": "misty/adapter.js"
+        "mcp": "integration",
+        "integration": "misty/integration.js"
       },
       "add_copies": [
         {
@@ -2787,6 +2806,7 @@
         "brief": "SoundCraft records, edits and mixes audio like Pro Tools: a session of audio, MIDI and aux tracks with clips on a timeline, a mixer and automation. The Edit window holds the track list on the left, the timeline in the middle and the clips list on the right, with the Mix window and transport beside it. It opens .scraft sessions, imports WAV, AIFF, FLAC and MIDI from Space files opened in it, saves .scraftz and bounces WAV, AIFF or FLAC into the Space. It does not record in the browser.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the session (tempo, meter and each track's id, name, kind, mixer state and clips) and inspect_ui reads the app's state. Common commands: track.new {name?, kind?: audio, aux, midi or instrument, format?: mono or stereo}, track.rename {track, name}, event.tempo {bpm}, file.bounce_mix {path, format?}, session.new. Read the session after a change to check it.",
         "logo": "logo.png",
         "entry": "index.html",
+        "category": "timeline",
         "opens": [
           "audio/*"
         ],
@@ -2796,8 +2816,8 @@
         "permissions": [
           "files"
         ],
-        "mcp": "adapter",
-        "adapter": "misty/adapter.js"
+        "mcp": "integration",
+        "integration": "misty/integration.js"
       },
       "add_copies": [
         {
@@ -2830,6 +2850,7 @@
         "brief": "TextureCraft paints 3D models like Substance Painter: a mesh's texture sets, each a stack of paint and fill layers with masks, painted in the 3D or 2D view. The viewport is in the middle, the Layers panel and properties on the right, with a Bake mode and an Export dialog. It opens .tcraft projects and meshes (glb, gltf, fbx, obj and more) and exports texture maps; in the browser saving and exporting go through the File menu, which saves into the Space.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the session (project, mesh, texture sets and the active set's layers with their names) and inspect_ui reads the app's state. Common commands: layer.add.paint {name?}, layer.add.fill {name?, color?, roughness?, metallic?}, layer.rename {layer?, name}, project.new {mesh?, name?}. Read the session after a change to check it.",
         "logo": "logo.png",
         "entry": "index.html",
+        "category": "image",
         "opens": [
           "image/*"
         ],
@@ -2839,8 +2860,8 @@
         "permissions": [
           "files"
         ],
-        "mcp": "adapter",
-        "adapter": "misty/adapter.js"
+        "mcp": "integration",
+        "integration": "misty/integration.js"
       },
       "add_copies": [
         {
@@ -2861,7 +2882,7 @@
       "tag": "r187.1",
       "commit": "7e89746a687bb88271253698fa108b1dd59825d0",
       "built": true,
-      "url": "https://registry.mistysys.com/apps/threejs-editor-web-r187.1-fdcd1ed8435e.zip",
+      "url": "https://registry.mistysys.com/apps/threejs-editor-web-r187.1-7f35f8f020cb.zip",
       "sha256": "fdef6b2086c79e89f9fc4875b64a82c82719bf5a2a89af3beb91f45f8a1dc9cb",
       "size": 4765805,
       "logo": "https://raw.githubusercontent.com/mrdoob/three.js/7e89746a687bb88271253698fa108b1dd59825d0/editor/images/icon.png",
@@ -2871,9 +2892,10 @@
       ],
       "manifest": {
         "name": "three.js editor",
-        "brief": "The three.js editor builds 3D scenes: objects (boxes, spheres, cylinders, cones, tori, planes), lights and cameras in a tree. The menus are along the top (File, Edit, Add), the viewport is in the middle, and the scene tree with each object's properties is on the right. It opens and saves .three scene files in the Space, and everyone with the scene open sees it live.\n\nRead the scene with read_scene first: each object's uuid, type, name, position, rotation in degrees, scale, color and children. add_object adds a shape (box, sphere, cylinder, cone, torus, plane) or a light (point_light, directional_light, ambient_light, spot_light), with an optional name, position, rotation, scale and color as #rrggbb. update_object changes an object by uuid, remove_object takes it out with what is in it, and undo_my_change takes back your own last change.",
+        "brief": "The three.js editor builds 3D scenes: objects (boxes, spheres, cylinders, cones, tori, planes), lights and cameras in a tree. The menus are along the top (File, Edit, Add), the viewport is in the middle, and the scene tree with each object's properties is on the right. It opens and saves .three scene files in the Space, and everyone with the scene open sees it live.\n\nRead the scene with scene_read first: each object's uuid, type, name, position, rotation in degrees, scale, color and children. scene_add adds a shape (box, sphere, cylinder, cone, torus, plane) or a light (point_light, directional_light, ambient_light, spot_light), with an optional name, position, rotation, scale and color as #rrggbb. scene_change changes an object by uuid, scene_remove takes it out with what is in it, and scene_undo takes back your own last change.",
         "logo": "editor/images/icon.png",
         "entry": "editor/index.html",
+        "category": "scene",
         "opens": [
           ".three"
         ],
@@ -2890,9 +2912,9 @@
           "files",
           "rooms"
         ],
-        "mcp": "adapter",
-        "adapter": "misty/adapter.js",
-        "collab": "adapter"
+        "mcp": "integration",
+        "integration": "misty/integration.js",
+        "collab": "integration"
       },
       "add_copies": [],
       "strip_top": false
@@ -2919,6 +2941,7 @@
         "brief": "VectorCraft draws vector art like Illustrator: shapes, paths and text on artboards, in layers. The menus are along the top, the Tools panel on the left, the Control bar under the menus and the Layers, Swatches, Appearance and Properties panels on the right. It opens and saves .vectorcraft, SVG and PDF, opens EPS, DXF and images, and exports PNG, JPEG and WebP; a save writes the file back into the Space.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the document (artboards and the layer tree, each node's name, kind, bounds, fill and stroke, and a text's words) and inspect_ui reads the app's state. It may start with no document: run file.new {width, height} first. Common commands: shape.ellipse {x, y, width, height} (a circle when width equals height), shape.rectangle {x, y, width, height, radius?}, text.create {x, y, text, size?, font?, color?}, file.save, document.export {format}. Read the document after a change to check it.",
         "logo": "logo.png",
         "entry": "index.html",
+        "category": "canvas",
         "opens": [
           "image/svg+xml"
         ],
@@ -2928,8 +2951,8 @@
         "permissions": [
           "files"
         ],
-        "mcp": "adapter",
-        "adapter": "misty/adapter.js"
+        "mcp": "integration",
+        "integration": "misty/integration.js"
       },
       "add_copies": [
         {
@@ -2950,7 +2973,7 @@
       "tag": "0.6.0",
       "commit": "7b570438da7565e849ec08b16a469339985eaf8c",
       "built": true,
-      "url": "https://registry.mistysys.com/apps/voicebox-web-0.6.0-53d9f433ee77.zip",
+      "url": "https://registry.mistysys.com/apps/voicebox-web-0.6.0-f1f957003ed0.zip",
       "sha256": "f5b44d2d47f342ac88d01308936e4bde8efed119e30fb70ce15595952c58ecc9",
       "size": 4783271,
       "logo": "https://raw.githubusercontent.com/jamiepine/voicebox/7b570438da7565e849ec08b16a469339985eaf8c/tauri/src-tauri/icons/128x128@2x.png",
@@ -2962,6 +2985,7 @@
         "brief": "Voicebox makes speech on this computer: it speaks text in a voice, preset, designed or cloned from a recording, and keeps every piece of speech it made in its history. Its voices are listed on the left, the text to speak and the Generate button are in the middle, and the history is beside them. Speech made through it is saved as a .wav file in the Space.\n\nlist_voices gives each voice's id, name, language and kind. make_speech speaks a text in a voice (its name or id, the first voice when left out), optionally in a language, and saves the audio into the Space, returning the file and how many seconds it lasts. recent_speech lists the latest speech from Voicebox's history, newest first, with its text, voice, status and length, to check what was made. Making a new voice is done in Voicebox's own window.",
         "logo": "logo.png",
         "entry": "index.html",
+        "category": "tools",
         "opens": [],
         "own_origin": true,
         "inline_scripts": false,
@@ -2971,8 +2995,8 @@
           "files"
         ],
         "server": true,
-        "mcp": "adapter",
-        "adapter": "misty/adapter.js"
+        "mcp": "integration",
+        "integration": "misty/integration.js"
       },
       "server_program": {
         "program": "voicebox-server",
@@ -3028,6 +3052,7 @@
         "brief": "WordCraft writes documents like Word: paragraphs with styles, lists, tables, pictures, comments and tracked changes, on pages. The ribbon is along the top (Home, Insert, Layout, References, Review, View) with the File backstage, and the Styles and Navigation panes beside the page. It opens and saves .docx, .odt, .rtf, .html, .md and .txt and exports PDF; a save writes the file back into the Space.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the document (its blocks, each with its style, text and list, the selection, pages and words) and inspect_ui reads the app's state. Text goes in at the caret: caret.docStart or caret.docEnd moves it, text.insert {text} types, text.newParagraph starts a paragraph, para.style {style: \"Heading 1\"} sets a style, para.bullets and para.numbering make lists. For a heading at the start: caret.docStart, text.insert, text.newParagraph, caret.docStart, then para.style. file.save saves.",
         "logo": "logo.png",
         "entry": "index.html",
+        "category": "text",
         "opens": [],
         "own_origin": true,
         "inline_scripts": true,
@@ -3035,8 +3060,8 @@
         "permissions": [
           "files"
         ],
-        "mcp": "adapter",
-        "adapter": "misty/adapter.js"
+        "mcp": "integration",
+        "integration": "misty/integration.js"
       },
       "add_copies": [
         {

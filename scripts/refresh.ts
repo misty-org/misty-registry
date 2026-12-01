@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
 import { zipName } from "./build_apps.ts";
-import { adapterOf as bundledAdapter } from "./files.ts";
+import { integrationOf as bundledIntegration } from "./files.ts";
 import { pinnedApps, writePins } from "./index.ts";
 import { BUILDS_ORIGIN, entryProblems, mirrorName } from "./lib.ts";
 
@@ -127,7 +127,7 @@ async function built(config) {
     ...server,
     add_copies: config.add_copies ?? [],
     strip_top: config.strip_top ?? false,
-    ...(await adapterOf(config, { local: !BUILDS_URL })),
+    ...(await integrationOf(config, { local: !BUILDS_URL })),
   };
   const problems = entryProblems(entry, { local: !BUILDS_URL });
   if (problems.length) throw new Error(problems.join("\n"));
@@ -181,18 +181,18 @@ async function pin(listed) {
     ...server,
     add_copies: config.add_copies ?? [],
     strip_top: config.strip_top ?? false,
-    // An adapter written here (`apps/<id>/adapter.js`) gives an app with no tools of its own its MCP tools; Misty
+    // An integration written here (`apps/<id>/integration.js`) gives an app with no tools of its own its MCP tools; Misty
     // writes it beside the maker's release, under `misty/`, and loads it into the running app.
-    ...(await adapterOf(config)),
+    ...(await integrationOf(config)),
   };
   const problems = entryProblems(entry);
   if (problems.length) throw new Error(problems.join("\n"));
   return entry;
 }
 
-async function adapterOf(config, options = {}) {
-  const { file, ...adapter } = await bundledAdapter(config, options);
-  return adapter;
+async function integrationOf(config, options = {}) {
+  const { file, ...integration } = await bundledIntegration(config, options);
+  return integration;
 }
 
 const previous = pinnedApps();
@@ -202,7 +202,7 @@ const local = new Map(
   (existsSync(localPath) ? JSON.parse(readFileSync(localPath, "utf8")).apps : []).map((app) => [app.id, app]),
 );
 const failed = [];
-// Each app is `apps/<id>.json`; an app's own folder (`apps/<id>/`) holds its adapter.
+// Each app is `apps/<id>.json`; an app's own folder (`apps/<id>/`) holds its integration.
 for (const file of readdirSync(join(root, "apps")).filter((name) => name.endsWith(".json")).sort()) {
   const config = JSON.parse(readFileSync(join(root, "apps", file), "utf8"));
   if (wanted.length && !wanted.includes(config.id)) continue;

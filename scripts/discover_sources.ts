@@ -14,7 +14,7 @@ const most = Number(args[args.indexOf("--stars") + 1]) || 500;
 const write = args.includes("--write");
 const TOPICS = [
   "agent-skills", "claude-skills", "claude-code-skills", "agent-skill", "skills", "codex-skills", "claude-code-plugins",
-  "claude-code-plugin", "subagents", "claude-code-subagents", "claude-code-agents", "claude-code", "skill",
+  "claude-code-plugin", "claude-code", "skill",
 ];
 
 const gh = (...rest: string[]) => JSON.parse(execFileSync("gh", rest, { encoding: "utf8", maxBuffer: 64 << 20 }));
@@ -42,13 +42,12 @@ for (const candidate of [...found.values()].sort((a, b) => b.stars - a.stars)) {
   }
   const paths = tree.filter((item) => item.type === "blob").map((item) => item.path);
   const skills = paths.filter((path) => path === "SKILL.md" || path.endsWith("/SKILL.md")).length;
-  const agents = paths.filter((path) => /(^|\/)agents\/[^/]+\.md$/.test(path) && !/README|CHANGELOG/i.test(path)).length;
   const marketplace = paths.includes(".claude-plugin/marketplace.json");
-  if (!skills && !agents && !marketplace) continue;
-  results.push({ ...candidate, skills, agents, marketplace });
+  if (!skills && !marketplace) continue;
+  results.push({ ...candidate, skills, marketplace });
 }
 
-for (const one of results) console.log(`${one.stars}\t${one.repo}\t${one.license ?? "none"}\tskills ${one.skills}\tagents ${one.agents}${one.marketplace ? "\tmarketplace" : ""}`);
+for (const one of results) console.log(`${one.stars}\t${one.repo}\t${one.license ?? "none"}\tskills ${one.skills}${one.marketplace ? "\tmarketplace" : ""}`);
 console.log(`${results.length} new sources found from ${found.size} repositories with ${most}+ stars`);
 
 if (write) {
@@ -63,7 +62,6 @@ if (write) {
       priority: 100,
       ...(one.marketplace ? { plugins: { index: ".claude-plugin/marketplace.json" } } : {}),
       ...(one.skills ? { skills: {} } : {}),
-      ...(one.agents ? { templates: { match: "(^|/)agents/[^/]+\\.md$" } } : {}),
     };
     writeFileSync(file, `${JSON.stringify(source, null, 2)}\n`);
   }

@@ -37,7 +37,7 @@ unchanged copy of each maker's release, served beside the signed registry and ne
 - `builds/<id>/`: how the registry builds an app, as small text files: `recipe.json` (the upstream repository, the
   exact commit, its version and license, the folders a sparse checkout needs, and `sdk`, the `misty-sdk` commit
   an app built on it uses), `build.sh` (run in the checkout with `OUT` to fill), `patches/*.patch` applied before
-  it, and the app's `adapter.js`. A recipe may pin a commit of the maker's own source while their latest release lacks
+  it, and the app's `integration.js`. A recipe may pin a commit of the maker's own source while their latest release lacks
   what agents need, and a patch only exposes what the app already has so agents can drive it (such as the Craft
   apps' `craft-web-api` over their own control channel): it never changes how the app looks or behaves, every file it
   touches says it was changed, and it is dropped once the maker's release has what it adds. A patch that no longer
@@ -52,16 +52,17 @@ unchanged copy of each maker's release, served beside the signed registry and ne
   compiles nothing. Before that it copies each maker's release zip that isn't in the bucket yet
   (`scripts/ship_mirrors.ts`): it downloads the pin's `source`, keeps it only if it is the file the pin's checksum
   names, and uploads it once under a name made of that checksum, never replaced.
-- Adapters (`adapters/*.js`, `apps/<id>/*.js`, `builds/<id>/adapter.js`) import `@misty/sdk` like any module, and
-  `scripts/adapters.ts` bundles each one with the SDK into the one script Misty loads, minified, with esbuild from
-  that SDK's own lockfile. The SDK is the misty-sdk commit `adapters/sdk.json` names; a local build
+- Integrations (`integrations/*.js`, `apps/<id>/integration.js`, `builds/<id>/integration.js`) import `@misty/sdk`
+  like any module, and `scripts/integrations.ts` bundles each one with the SDK into the one script Misty loads,
+  minified, with esbuild from that SDK's own lockfile. The SDK is the misty-sdk commit `integrations/sdk.json` names; a local build
   (`work/apps.local.json`) bundles with the misty-sdk checkout beside this one instead, when there is one. The
   bundles are never copied into the registry, and never pinned: they are this repository's own code, so the index
   works out each one's checksum from the code here every time it is built (`scripts/files.ts`), and changing an
-  adapter or `adapters/sdk.json` needs no new pin. The index names each by its checksum, `{ url, sha256, size }` at
+  integration or `integrations/sdk.json` needs no new pin. The index names each by its checksum, `{ url, sha256, size }` at
   `registry.mistysys.com/files/<sha256>.js`; publish uploads them (`scripts/ship_files.ts`), and Misty fetches one
-  when it installs the app, checks it and keeps it. A built app's adapter is `builds/<id>/adapter.js`, any other's
-  `apps/<id>/adapter.js`; the checks fail when the one an app needs is missing.
+  when it installs the app, checks it and keeps it. A built app's integration is `builds/<id>/integration.js`, any
+  other's `apps/<id>/integration.js`, and the Craft apps share `integrations/craft.js` (`integration_shared`); the
+  checks fail when the one an app needs is missing.
 - `pins.json`: each app's pin, written by `scripts/refresh.ts`; the index's `apps` are every app it pins. A built
   app is pinned there once its zip is hosted (`npm run ship:apps`); a local build's pin, with a `file:` address, goes to `work/apps.local.json` instead. A
   debug build of Misty started with `MISTY_LOCAL_APPS` set to that file lists those apps over its registry and
@@ -86,9 +87,9 @@ Everything else Misty fetches from the registry is a **blob**: a file at `regist
 the sha256 of its exact bytes, uploaded once and never replaced, and checked by Misty against that sha256 and its size.
 Installs and previews come from it, never from GitHub:
 
-- Each plugin, skill and agent template carries `bundle: { url, sha256, size }`, a tar.gz of exactly what it is at its
+- Each plugin and skill carries `bundle: { url, sha256, size }`, a tar.gz of exactly what it is at its
   pinned commit (`npm run bundle`, after the crawl): a skill's or plugin's folder at the top, with the repository's
-  `LICENSE` beside it when that is the license it takes, or a template's one Markdown file. Bundles are made
+  `LICENSE` beside it when that is the license it takes. Bundles are made
   deterministically (sorted paths, time and owner 0), so the same files are always the same blob.
 - Each app's `logo`, `banner` and `screenshots`, and each listing's maker's face (`avatar`, their GitHub picture),
   are copies (`npm run images`); an app keeps the addresses they were copied from as `logo_source`, `banner_source`
@@ -109,7 +110,6 @@ Where everything comes from:
 | `apps` | open-source web builds | picked by hand (`apps/<id>.json`), pinned by `refresh` |
 | `plugins` | bundles of skills, agents, commands, hooks or tools, with what each `includes` | the sources' marketplaces |
 | `skills` | a folder with a `SKILL.md` | the sources |
-| `templates` | ready-made instructions to start an agent from | the sources |
 | `mcps` | MCP servers: hosted at the maker's address, run from the maker's package, or both | picked by hand (`mcps/<id>.json`) |
 | `engines`, `speech` | engines, speech models and voices | picked by hand |
 | `tools` | command-line programs Misty runs for the person (the GitHub CLI, Git on Windows) | picked by hand, pinned to the maker's release |
@@ -136,10 +136,10 @@ so it is a place to look things up, never mirrored.
 
 ### Sources
 
-A repository that holds skills, agent templates or plugins is a **source**, as an extension repository is in
+A repository that holds skills or plugins is a **source**, as an extension repository is in
 Keiyoushi's: `sources/<id>.json` names the repo (`repo`, optionally `ref`), a `priority`, and what to read:
-`skills.paths`, `templates.paths` with a `match` on the file's path, and `plugins.index`, the repository's marketplace
-file (`.claude-plugin/marketplace.json`). `npm run discover` searches GitHub for repositories with real skills, agents
+`skills.paths` and `plugins.index`, the repository's marketplace
+file (`.claude-plugin/marketplace.json`). `npm run discover` searches GitHub for repositories with real skills
 or a marketplace and enough stars (`--stars`, 500 by default) and, with `--write`, adds them as sources.
 
 `npm run crawl` (in `publish.yml`, `--jobs 8`) reads each source at its latest commit, fetching only the files it reads,
@@ -147,7 +147,7 @@ into `work/crawled/<id>.json`, every entry pinned to that commit, its id startin
 taken only when they live inside the repository.
 
 - **Licenses.** A skill takes the license of its own `LICENSE` file, else the one its front matter names, else the
-  repository's; a template or plugin takes its folder's or the repository's. Anything whose license isn't one Misty may
+  repository's; a plugin takes its folder's or the repository's. Anything whose license isn't one Misty may
   carry, or can't be told, is left out and counted.
 - **Categories.** Each listing sorts under one of the registry's categories, chosen from its folder, name and
   description (`categorize` in `scripts/crawl_lib.ts`), never a free word, so the same thing isn't filed two ways.
@@ -188,11 +188,15 @@ Anyone can submit an app, or an integration for one, as a pull request here:
    bundled parser), `shim`. In `web_asset`, `{version}` is the release's version and `*` stands for any part of a
    name the maker changes each release (a commit, a version spelled `4_2_2`), as long as one asset matches; an
    `entry` may hold `{version}` too, for a release whose page is named after it.
-2. Optionally an integration: `mcp` (`frame` for the maker's in-page server, or `adapter` with `adapter` naming a script under `apps/<id>/` that Misty loads into the running app),
-   and `collab: "room"` when the app ties its state to the Space's live document (`@misty/sdk`'s `room()`), or
-   `collab: "adapter"` when the adapter does that for an app that can't. An adapter imports `@misty/sdk` like any
-   module.
-3. Run `npm run refresh <id>` and `npm run check`, then try it in Misty (below). Licenses must be OSI-approved;
+2. Its `category`, by what its document is made of: `text`, `canvas`, `scene`, `image`, `timeline`, `pages`,
+   `table`, or `tools` for an app with no shared document (`notebook`, `records` and `map` are kept for apps to
+   come). Its document tools take the category's names (`canvas_read`, `canvas_add`…), as `@misty/sdk/<category>`
+   lists them.
+3. Optionally an integration: `mcp` (`frame` for the maker's in-page server, or `integration` with `integration`
+   naming a script under `apps/<id>/` that Misty loads into the running app), and `collab: "room"` when the app ties
+   its state to the Space's live document (`@misty/sdk`'s `room()`), or `collab: "integration"` when the
+   integration does that for an app that can't. An integration imports `@misty/sdk` like any module.
+4. Run `npm run refresh <id>` and `npm run check`, then try it in Misty (below). Licenses must be OSI-approved;
    source-available ones aren't taken.
 
 ## Trying an app

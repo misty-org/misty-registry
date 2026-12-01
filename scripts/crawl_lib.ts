@@ -106,7 +106,7 @@ export function categorize(...texts: string[]) {
 
 export const isCategory = (id: string) => CATEGORY_IDS.has(id);
 
-/** What makes two copies of a skill or template the same thing: their text, with the spacing and line endings undone. */
+/** What makes two copies of a skill the same thing: their text, with the spacing and line endings undone. */
 export const digestOf = (text: string) =>
   createHash("sha256").update(String(text).replace(/\r\n/g, "\n").replace(/[ \t]+\n/g, "\n").trim()).digest("hex").slice(0, 32);
 

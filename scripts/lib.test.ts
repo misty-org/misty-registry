@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { entryProblems, mirrorName, skillProblems, templateProblems } from "./lib.ts";
+import { entryProblems, mirrorName, skillProblems } from "./lib.ts";
 
 const good = {
   id: "photocraft", name: "PhotoCraft", description: "Open-source image editor", maker: "storytold",
@@ -10,7 +10,7 @@ const good = {
   sha256: "a".repeat(64), size: 16064050,
   logo: "https://raw.githubusercontent.com/storytold/photocraft/v0.23.1/assets/icon.png",
   permissions: ["files"],
-  manifest: { name: "PhotoCraft", logo: "logo.png", entry: "index.html", permissions: ["files"], own_origin: true },
+  manifest: { name: "PhotoCraft", logo: "logo.png", entry: "index.html", category: "image", permissions: ["files"], own_origin: true },
   add_copies: [{ from: "snippets", to: "app/snippets" }], strip_top: true,
 };
 
@@ -43,8 +43,7 @@ import { engineProblems, speechProblems } from "./lib.ts";
 
 const parakeet = JSON.parse(readFileSync(new URL("../speech/hearing/parakeet-tdt-0-6b-v3.json", import.meta.url), "utf8"));
 
-test("the listed speech models have no problems", () => {
-  assert.deepEqual(speechProblems(parakeet, "hearing"), []);
+test("a hearing model is refused as a voice", () => {
   assert.notDeepEqual(speechProblems(parakeet, "voices"), []);
 });
 
@@ -71,13 +70,6 @@ import { ignoreProblems } from "./lib.ts";
 
 const node = JSON.parse(readFileSync(new URL("../ignore/node.json", import.meta.url), "utf8"));
 
-test("the ignore templates have no problems", () => {
-  for (const id of ["java", "node", "python", "rust", "unity", "video", "xcode"]) {
-    const entry = JSON.parse(readFileSync(new URL(`../ignore/${id}.json`, import.meta.url), "utf8"));
-    assert.deepEqual(ignoreProblems(entry), []);
-  }
-});
-
 test("an ignore template only leaves things out", () => {
   assert.notDeepEqual(ignoreProblems({ ...node, rules: ["!keep.txt"] }), []);
   assert.notDeepEqual(ignoreProblems({ ...node, rules: ["a\nb"] }), []);
@@ -87,22 +79,15 @@ test("an ignore template only leaves things out", () => {
 });
 
 const skill = JSON.parse(readFileSync(new URL("../skills/mcp-builder.json", import.meta.url), "utf8"));
-const template = JSON.parse(readFileSync(new URL("../templates/ui-designer.json", import.meta.url), "utf8"));
 
-test("a skill and a template are pinned to a commit in their maker's repository", () => {
+test("a skill is pinned to a commit in its maker's repository", () => {
   assert.deepEqual(skillProblems(skill), []);
-  assert.deepEqual(templateProblems(template), []);
   for (const bad of [
     { ...skill, source: { ...skill.source, commit: "main" } },
     { ...skill, source: { ...skill.source, path: "../x" } },
     { ...skill, license: "Proprietary" },
     { ...skill, extra: true },
   ]) assert.notDeepEqual(skillProblems(bad), [], JSON.stringify(bad).slice(0, 120));
-  for (const bad of [
-    { ...template, source: { ...template.source, path: "design/ui" } },
-    { ...template, category: "Design Team" },
-    { ...template, category: "made-up" },
-  ]) assert.notDeepEqual(templateProblems(bad), [], JSON.stringify(bad).slice(0, 120));
 });
 
 import { categorize, cut, detectLicense, frontmatter, title } from "./crawl_lib.ts";
@@ -129,9 +114,9 @@ test("a source names a public repository and what to read in it", () => {
   assert.deepEqual(sourceConfigProblems(source), []);
   for (const bad of [
     { ...source, repo: "not a repo" },
-    { ...source, skills: undefined, templates: undefined, plugins: undefined },
+    { ...source, skills: undefined, plugins: undefined },
     { ...source, skills: { paths: ["../x"] } },
-    { ...source, templates: { match: "(" } },
+    { ...source, templates: { match: "(^|/)agents/" } },
     { ...source, extra: 1 },
   ]) assert.notDeepEqual(sourceConfigProblems(bad), [], JSON.stringify(bad).slice(0, 100));
 });

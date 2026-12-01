@@ -1,4 +1,5 @@
 import { connect, openDocument } from "@misty/sdk";
+import { pdfFind, pdfPageNumber, pdfText, providePages } from "@misty/sdk/pages";
 
 var MistySDK = { connect: connect, openDocument: openDocument };
 
@@ -7,8 +8,6 @@ var MistySDK = { connect: connect, openDocument: openDocument };
 
   var MIME = "application/pdf";
   var SAVE_AFTER_MS = 1500;
-  var MAX_PAGES_READ = 20;
-  var MAX_MATCHES = 50;
 
   function deferred() {
     var parts = {};
@@ -165,25 +164,9 @@ var MistySDK = { connect: connect, openDocument: openDocument };
     return viewer.pdfDocument;
   }
 
-  function pageNumber(value, pdf) {
-    var number = Math.floor(Number(value));
-    if (!number || number < 1 || number > pdf.numPages) throw new Error("This PDF has pages 1 to " + pdf.numPages + ".");
-    return number;
-  }
-
-  function pageText(pdf, number) {
-    return pdf.getPage(number).then(function (page) {
-      return page.getTextContent().then(function (content) {
-        return content.items
-          .map(function (item) { return (item.str || "") + (item.hasEOL ? "\n" : ""); })
-          .join("");
-      });
-    });
-  }
-
   var tools = [
     {
-      name: "read_info",
+      name: "pages_read",
       description: "Read what PDF is open: its file name, title, number of pages, the page in view, whether it has markup not yet saved, and which page each other person with it open is on.",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       outputSchema: {
@@ -210,7 +193,7 @@ var MistySDK = { connect: connect, openDocument: openDocument };
       phrase: "Read the PDF's details",
     },
     {
-      name: "read_text",
+      name: "pages_text",
       description: "Read the text of pages of the open PDF, from page to through (at most 20 pages at once).",
       inputSchema: {
         type: "object",
@@ -240,7 +223,7 @@ var MistySDK = { connect: connect, openDocument: openDocument };
       phrase: "Read page {page}",
     },
     {
-      name: "find",
+      name: "pages_find",
       description: "Find text in the open PDF: the pages it is on, each with the line around it.",
       inputSchema: {
         type: "object",
@@ -268,7 +251,7 @@ var MistySDK = { connect: connect, openDocument: openDocument };
       phrase: "Looked for {text}",
     },
     {
-      name: "go_to_page",
+      name: "pages_go",
       description: "Show a page of the open PDF.",
       inputSchema: {
         type: "object",
@@ -290,7 +273,7 @@ var MistySDK = { connect: connect, openDocument: openDocument };
   function call(name, args) {
     var input = object(args);
     switch (name) {
-      case "read_info": {
+      case "pages_read": {
         var pdf = needDocument();
         return pdf.getMetadata().catch(function () { return {}; }).then(function (meta) {
           var info = object(object(meta).info);
@@ -304,65 +287,30 @@ var MistySDK = { connect: connect, openDocument: openDocument };
           };
         });
       }
-      case "read_text": {
-        var doc = needDocument();
-        var first = pageNumber(input.page, doc);
-        var last = input.through === undefined ? first : pageNumber(input.through, doc);
-        if (last < first) throw new Error("through is before page. Give a through that is page or later.");
-        last = Math.min(last, first + MAX_PAGES_READ - 1);
-        var reads = [];
-        for (var number = first; number <= last; number++) {
-          reads.push(
-            (function (at) {
-              return pageText(doc, at).then(function (text) { return { page: at, text: text }; });
-            })(number),
-          );
-        }
-        return Promise.all(reads).then(function (pages) { return { pages: pages }; });
-      }
-      case "find": {
-        var searched = needDocument();
-        var wanted = typeof input.text === "string" ? input.text.toLowerCase() : "";
-        if (!wanted) throw new Error("Say what text to find, in text.");
-        var matches = [];
-        var step = function (at) {
-          if (at > searched.numPages || matches.length >= MAX_MATCHES) return Promise.resolve({ matches: matches });
-          return pageText(searched, at).then(function (text) {
-            text.split("\n").forEach(function (line) {
-              if (matches.length < MAX_MATCHES && line.toLowerCase().indexOf(wanted) >= 0) {
-                matches.push({ page: at, line: line.trim().slice(0, 300) });
-              }
-            });
-            return step(at + 1);
-          });
-        };
-        return step(1);
-      }
-      case "go_to_page": {
-        var shown = needDocument();
-        viewer.page = pageNumber(input.page, shown);
+      case "pages_text":
+        return pdfText(needDocument(), input.page, input.through);
+      case "pages_find":
+        return pdfFind(needDocument(), input.text);
+      case "pages_go": {
+        viewer.page = pdfPageNumber(needDocument(), input.page);
         return { page: viewer.page };
       }
       default:
-        throw new Error("PDF.js has no tool called " + name + ". Its tools are read_info, read_text, find and go_to_page.");
+        throw new Error("PDF.js has no tool called " + name + ". Its tools are pages_read, pages_text, pages_find and pages_go.");
     }
   }
 
-  var context = document.modelContext;
-  if (context && typeof context.registerTool === "function") {
-    tools.forEach(function (tool) {
-      context.registerTool({
-        name: tool.name,
-        title: tool.title,
-        description: tool.description,
-        inputSchema: tool.inputSchema,
-        outputSchema: tool.outputSchema,
-        annotations: tool.annotations,
-        phrase: tool.phrase,
-        execute: function (input, options) { return call(tool.name, input, options || {}); },
-      }).catch(function () {});
-    });
-  } else {
-    window.mistyAdapter = { tools: tools, call: call };
-  }
+  var verbs = {};
+  tools.forEach(function (tool) {
+    verbs[tool.name.slice("pages_".length)] = {
+      title: tool.title,
+      description: tool.description,
+      inputSchema: tool.inputSchema,
+      outputSchema: tool.outputSchema,
+      annotations: tool.annotations,
+      phrase: tool.phrase,
+      execute: function (input, options) { return call(tool.name, input, options || {}); },
+    };
+  });
+  providePages(verbs).catch(function () {});
 })();

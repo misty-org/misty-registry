@@ -29,11 +29,11 @@ export const CATEGORY_IDS = new Set<string>(CATEGORIES.map(([id]) => id));
  * only when someone opens it. An app, an engine, a speech model and an ignore template have their own shapes and are
  * not listings.
  *
- * - plugins, skills, templates: files in a maker's repository, pinned at a commit, read from the sources.
+ * - plugins, skills: files in a maker's repository, pinned at a commit, read from the sources.
  * - mcps: MCP servers, picked by hand (`mcps/<id>.json`): a hosted one reached at its address, one that runs from a
  *   package its maker published, or both.
  */
-export const LISTINGS = ["plugins", "skills", "templates", "mcps"] as const;
+export const LISTINGS = ["plugins", "skills", "mcps"] as const;
 export type Listing = (typeof LISTINGS)[number];
 
 /** The most the root index and one shard may be, in bytes: past these a listing is split further, never read whole. */

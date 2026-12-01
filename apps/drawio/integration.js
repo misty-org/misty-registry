@@ -1,5 +1,5 @@
 import { agentOfCall, connect, joinAsAgent, openDocument } from "@misty/sdk";
-import { peersOf } from "@misty/sdk/store";
+import { peersOf, provideCanvas } from "@misty/sdk/canvas";
 
 var MistySDK = { agentOfCall: agentOfCall, connect: connect, joinAsAgent: joinAsAgent, openDocument: openDocument, peersOf: peersOf };
 
@@ -1268,7 +1268,7 @@ var MistySDK = { agentOfCall: agentOfCall, connect: connect, joinAsAgent: joinAs
     var model = graph.model;
     if (typeof input.xml === "string" && input.xml.trim()) {
       var parsed = editorUi.stringToCells(input.xml);
-      if (!parsed.length) throw new Error("That XML has no draw.io cells in it. Give mxCell elements, as read_diagram's xml shows them, or use cells instead.");
+      if (!parsed.length) throw new Error("That XML has no draw.io cells in it. Give mxCell elements, as canvas_read's xml shows them, or use cells instead.");
       var origin = insertPoint(graph);
       var bounds = graph.getBoundingBoxFromGeometry(parsed, true);
       var dx = typeof input.x === "number" ? input.x : origin.x;
@@ -1346,7 +1346,7 @@ var MistySDK = { agentOfCall: agentOfCall, connect: connect, joinAsAgent: joinAs
     var graph = editorUi.editor.graph;
     var model = graph.model;
     var changes = Array.isArray(input.changes) ? input.changes : [];
-    if (!changes.length) throw new Error("Give the changes to make, each with the id of its cell from read_diagram.");
+    if (!changes.length) throw new Error("Give the changes to make, each with the id of its cell from canvas_read.");
     var changed = [];
     var missing = [];
     model.beginUpdate();
@@ -1514,7 +1514,7 @@ var MistySDK = { agentOfCall: agentOfCall, connect: connect, joinAsAgent: joinAs
 
   var tools = [
     {
-      name: "read_diagram",
+      name: "canvas_read",
       description:
         "Read the open diagram: its pages, and the cells of one page (the current one unless page is given), each with its id, kind (layer, vertex, group or edge), label, style, parent, position and size, and the source and target of edges, plus what the person has selected. Pass xml: true for the page's draw.io XML as well.",
       inputSchema: {
@@ -1568,7 +1568,7 @@ var MistySDK = { agentOfCall: agentOfCall, connect: connect, joinAsAgent: joinAs
       phrase: "Read the diagram",
     },
     {
-      name: "add_cells",
+      name: "canvas_add",
       description:
         "Add shapes and connectors to a page of the diagram, as one change the person can undo. Give cells: vertices with a label, x, y, width, height and a draw.io style (such as \"ellipse;whiteSpace=wrap;html=1;\"), and edges with a source and target (ids of existing cells or of vertices in this same call). Or give xml: draw.io XML of cells to insert. Shapes without a position go where there's room.",
       inputSchema: {
@@ -1615,7 +1615,7 @@ var MistySDK = { agentOfCall: agentOfCall, connect: connect, joinAsAgent: joinAs
       phrase: "Added shapes to the diagram",
     },
     {
-      name: "change_cells",
+      name: "canvas_change",
       description:
         "Change cells of the diagram by id, as one change the person can undo: a new label, a whole style, single style keys (set_style, null removes a key, such as {\"fillColor\": \"#dae8fc\"}), position and size, an edge's source or target, or the group or layer a cell is in. Read the diagram first for the ids.",
       inputSchema: {
@@ -1626,7 +1626,7 @@ var MistySDK = { agentOfCall: agentOfCall, connect: connect, joinAsAgent: joinAs
             items: {
               type: "object",
               properties: {
-                id: { type: "string", description: "The cell's id, from read_diagram." },
+                id: { type: "string", description: "The cell's id, from canvas_read." },
                 label: { type: "string", description: "Its new text." },
                 style: { type: "string", description: "A whole new draw.io style string." },
                 set_style: { type: "object", additionalProperties: { type: ["string", "number", "null"] }, description: "Single style keys to set; null removes one." },
@@ -1661,13 +1661,13 @@ var MistySDK = { agentOfCall: agentOfCall, connect: connect, joinAsAgent: joinAs
       phrase: "Changed the diagram",
     },
     {
-      name: "delete_cells",
+      name: "canvas_remove",
       description:
         "Delete cells from the diagram by id, as one change the person can undo. Connectors attached to a deleted shape go with it unless include_edges is false.",
       inputSchema: {
         type: "object",
         properties: {
-          ids: { type: "array", items: { type: "string" }, description: "The ids of the cells to delete, from read_diagram." },
+          ids: { type: "array", items: { type: "string" }, description: "The ids of the cells to delete, from canvas_read." },
           include_edges: { type: "boolean", description: "Whether connectors attached to a deleted shape go with it; true when left out." },
           page: { type: "string", description: "A page's id or name; the current page when left out." },
         },
@@ -1711,7 +1711,7 @@ var MistySDK = { agentOfCall: agentOfCall, connect: connect, joinAsAgent: joinAs
       phrase: "Added a Mermaid diagram",
     },
     {
-      name: "undo_my_change",
+      name: "canvas_undo",
       description: "Take back your own last change to the diagram, leaving everyone else's as they are.",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       outputSchema: {
@@ -1799,46 +1799,45 @@ var MistySDK = { agentOfCall: agentOfCall, connect: connect, joinAsAgent: joinAs
   function call(name, args, context) {
     var input = object(args);
     try {
-      var agent = name === "read_diagram" || name === "export" ? null : agentFor(context);
+      var agent = name === "canvas_read" || name === "export" ? null : agentFor(context);
       switch (name) {
-        case "read_diagram":
+        case "canvas_read":
           return Promise.resolve(readDiagram(input));
-        case "add_cells":
+        case "canvas_add":
           return Promise.resolve(asAgent(agent, function () { return addCells(input); }));
-        case "change_cells":
+        case "canvas_change":
           return Promise.resolve(asAgent(agent, function () { return changeCells(input); }));
-        case "delete_cells":
+        case "canvas_remove":
           return Promise.resolve(asAgent(agent, function () { return deleteCells(input); }));
         case "add_mermaid":
           return addMermaid(input, agent);
-        case "undo_my_change":
-          if (!agent) throw new Error("Only a live diagram keeps each agent's own changes to undo. Put it back with change_cells, add_cells or delete_cells instead.");
+        case "canvas_undo":
+          if (!agent) throw new Error("Only a live diagram keeps each agent's own changes to undo. Put it back with canvas_change, canvas_add or canvas_remove instead.");
           return Promise.resolve({ undone: agent.undo() });
         case "export":
           return exportDiagram(input);
         default:
-          throw new Error("draw.io has no tool called " + name + ". Its tools are read_diagram, add_cells, change_cells, delete_cells, add_mermaid, undo_my_change and export.");
+          throw new Error("draw.io has no tool called " + name + ". Its tools are canvas_read, canvas_add, canvas_change, canvas_remove, add_mermaid, canvas_undo and export.");
       }
     } catch (error) {
       return Promise.reject(error);
     }
   }
 
-  var context = document.modelContext;
-  if (context && typeof context.registerTool === "function") {
-    tools.forEach(function (tool) {
-      context.registerTool({
-        name: tool.name,
-        title: tool.title,
-        description: tool.description,
-        inputSchema: tool.inputSchema,
-        outputSchema: tool.outputSchema,
-        annotations: tool.annotations,
-        phrase: tool.phrase,
-        execute: function (input, options) { return call(tool.name, input, options || {}); },
-      }).catch(function () {});
-    });
-  } else {
-    window.mistyAdapter = { tools: tools, call: call };
-  }
+  var verbs = {};
+  var own = [];
+  tools.forEach(function (tool) {
+    var page = {
+      title: tool.title,
+      description: tool.description,
+      inputSchema: tool.inputSchema,
+      outputSchema: tool.outputSchema,
+      annotations: tool.annotations,
+      phrase: tool.phrase,
+      execute: function (input, options) { return call(tool.name, input, options || {}); },
+    };
+    if (tool.name.indexOf("canvas_") === 0) verbs[tool.name.slice("canvas_".length)] = page;
+    else own.push(Object.assign({ name: tool.name }, page));
+  });
+  provideCanvas(verbs, own).catch(function () {});
 })();

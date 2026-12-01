@@ -1,5 +1,5 @@
 import { agentOfCall, connect, joinAsAgent, openDocument } from "@misty/sdk";
-import { peersOf } from "@misty/sdk/store";
+import { peersOf, provideScene } from "@misty/sdk/scene";
 
 var MistySDK = { agentOfCall: agentOfCall, connect: connect, joinAsAgent: joinAsAgent, openDocument: openDocument, peersOf: peersOf };
 
@@ -649,7 +649,7 @@ var MistySDK = { agentOfCall: agentOfCall, connect: connect, joinAsAgent: joinAs
 
   var tools = [
     {
-      name: "read_scene",
+      name: "scene_read",
       description: "Read the open 3D scene as a tree of its objects: each one's uuid, type, name, position, rotation in degrees, scale, color and children. Everyone with the scene open sees the same scene live.",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       outputSchema: {
@@ -681,7 +681,7 @@ var MistySDK = { agentOfCall: agentOfCall, connect: connect, joinAsAgent: joinAs
       phrase: "Read the scene",
     },
     {
-      name: "add_object",
+      name: "scene_add",
       description: "Add an object to the scene: a shape (box, sphere, cylinder, cone, torus, plane) with a standard material, or a light (point_light, directional_light, ambient_light, spot_light). Optionally its name, position, rotation in degrees, scale, color (such as #ff8800) and the uuid of the object to put it in.",
       inputSchema: {
         type: "object",
@@ -707,12 +707,12 @@ var MistySDK = { agentOfCall: agentOfCall, connect: connect, joinAsAgent: joinAs
       phrase: "Added a {kind}",
     },
     {
-      name: "update_object",
+      name: "scene_change",
       description: "Change an object by its uuid: its name, position, rotation in degrees, scale, color or whether it is visible.",
       inputSchema: {
         type: "object",
         properties: {
-          uuid: { type: "string", description: "The object's uuid, from read_scene." },
+          uuid: { type: "string", description: "The object's uuid, from scene_read." },
           name: { type: "string", description: "Its new name." },
           position: { type: "array", items: { type: "number" }, minItems: 3, maxItems: 3, description: "Where it goes, as x, y and z." },
           rotation: { type: "array", items: { type: "number" }, minItems: 3, maxItems: 3, description: "Its turn about x, y and z, in degrees." },
@@ -725,7 +725,7 @@ var MistySDK = { agentOfCall: agentOfCall, connect: connect, joinAsAgent: joinAs
       },
       outputSchema: {
         type: "object",
-        description: "The object changed: its uuid, and when the scene isn't live the rest of it as read_scene shows it.",
+        description: "The object changed: its uuid, and when the scene isn't live the rest of it as scene_read shows it.",
         properties: {
           uuid: { type: "string" },
           type: { type: "string" },
@@ -745,7 +745,7 @@ var MistySDK = { agentOfCall: agentOfCall, connect: connect, joinAsAgent: joinAs
       phrase: "Changed an object",
     },
     {
-      name: "undo_my_change",
+      name: "scene_undo",
       description: "Take back your own last change to the scene, leaving everyone else's as they are.",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       outputSchema: {
@@ -758,11 +758,11 @@ var MistySDK = { agentOfCall: agentOfCall, connect: connect, joinAsAgent: joinAs
       phrase: "Undid its last change",
     },
     {
-      name: "remove_object",
+      name: "scene_remove",
       description: "Take an object, and everything in it, out of the scene by its uuid.",
       inputSchema: {
         type: "object",
-        properties: { uuid: { type: "string", description: "The object's uuid, from read_scene." } },
+        properties: { uuid: { type: "string", description: "The object's uuid, from scene_read." } },
         required: ["uuid"],
         additionalProperties: false,
       },
@@ -812,7 +812,7 @@ var MistySDK = { agentOfCall: agentOfCall, connect: connect, joinAsAgent: joinAs
     var current = editor;
     var T = three();
     switch (name) {
-      case "add_object": {
+      case "scene_add": {
         var node;
         if (SHAPES[input.kind]) node = new T.Mesh(SHAPES[input.kind](T), new T.MeshStandardMaterial());
         else if (LIGHTS[input.kind]) node = LIGHTS[input.kind](T);
@@ -829,7 +829,7 @@ var MistySDK = { agentOfCall: agentOfCall, connect: connect, joinAsAgent: joinAs
         agent.setPresence({ selected: node.uuid });
         return { uuid: node.uuid };
       }
-      case "update_object": {
+      case "scene_change": {
         var target = find(input.uuid);
         var before = snapshot(target);
         place(target, input);
@@ -841,7 +841,7 @@ var MistySDK = { agentOfCall: agentOfCall, connect: connect, joinAsAgent: joinAs
         agent.setPresence({ selected: target.uuid });
         return { uuid: target.uuid };
       }
-      case "remove_object": {
+      case "scene_remove": {
         var gone = find(input.uuid);
         var uuids = [];
         gone.traverse(function (child) { uuids.push(child.uuid); });
@@ -856,7 +856,7 @@ var MistySDK = { agentOfCall: agentOfCall, connect: connect, joinAsAgent: joinAs
         agent.setPresence(null);
         return { ok: true };
       }
-      case "undo_my_change":
+      case "scene_undo":
         return { undone: agent.undo() };
       default:
         return undefined;
@@ -867,15 +867,15 @@ var MistySDK = { agentOfCall: agentOfCall, connect: connect, joinAsAgent: joinAs
     var input = object(args);
     var current = needEditor();
     var T = three();
-    var agent = name === "read_scene" ? null : agentIn(context);
+    var agent = name === "scene_read" ? null : agentIn(context);
     if (agent) {
       var done = asAgent(agent, name, input);
       if (done !== undefined) return done;
     }
     switch (name) {
-      case "read_scene":
+      case "scene_read":
         return { file: fileName || null, live: bound, scene: describe(current.scene) };
-      case "add_object": {
+      case "scene_add": {
         var node;
         if (SHAPES[input.kind]) node = new T.Mesh(SHAPES[input.kind](T), new T.MeshStandardMaterial());
         else if (LIGHTS[input.kind]) node = LIGHTS[input.kind](T);
@@ -887,36 +887,37 @@ var MistySDK = { agentOfCall: agentOfCall, connect: connect, joinAsAgent: joinAs
         current.select(node);
         return { uuid: node.uuid };
       }
-      case "update_object": {
+      case "scene_change": {
         var target = find(input.uuid);
         place(target, input);
         current.signals.objectChanged.dispatch(target);
         if (typeof input.color === "string" && target.material) current.signals.materialChanged.dispatch(target, 0);
         return describe(target);
       }
-      case "remove_object":
+      case "scene_remove":
         current.removeObject(find(input.uuid));
         return { ok: true };
-      case "undo_my_change":
-        throw new Error("Only a live scene keeps each agent's own changes to undo. Put it back with update_object, add_object or remove_object instead.");
+      case "scene_undo":
+        throw new Error("Only a live scene keeps each agent's own changes to undo. Put it back with scene_change, scene_add or scene_remove instead.");
       default:
-        throw new Error("The three.js editor has no tool called " + name + ". Its tools are read_scene, add_object, update_object, remove_object and undo_my_change.");
+        throw new Error("The three.js editor has no tool called " + name + ". Its tools are scene_read, scene_add, scene_change, scene_remove and scene_undo.");
     }
   }
 
-  var context = document.modelContext;
-  if (context && typeof context.registerTool === "function") {
-    tools.forEach(function (tool) {
-      context.registerTool({
-        name: tool.name,
-        title: tool.title,
-        description: tool.description,
-        inputSchema: tool.inputSchema,
-        outputSchema: tool.outputSchema,
-        annotations: tool.annotations,
-        phrase: tool.phrase,
-        execute: function (input, options) { return call(tool.name, input, options || {}); },
-      }).catch(function () {});
-    });
-  }
+  var verbs = {};
+  var own = [];
+  tools.forEach(function (tool) {
+    var page = {
+      title: tool.title,
+      description: tool.description,
+      inputSchema: tool.inputSchema,
+      outputSchema: tool.outputSchema,
+      annotations: tool.annotations,
+      phrase: tool.phrase,
+      execute: function (input, options) { return call(tool.name, input, options || {}); },
+    };
+    if (tool.name.indexOf("scene_") === 0) verbs[tool.name.slice("scene_".length)] = page;
+    else own.push(Object.assign({ name: tool.name }, page));
+  });
+  provideScene(verbs, own).catch(function () {});
 })();

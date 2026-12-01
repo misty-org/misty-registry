@@ -1,4 +1,5 @@
-import { agentOfCall, bindMonacoModel, connect, joinAsAgent, openDocument } from "@misty/sdk";
+import { agentOfCall, connect, joinAsAgent, openDocument } from "@misty/sdk";
+import { bindMonacoModel, provideText } from "@misty/sdk/text";
 import * as Y from "yjs";
 
 var MistySDK = { Y: Y, agentOfCall: agentOfCall, bindMonacoModel: bindMonacoModel, connect: connect, joinAsAgent: joinAsAgent, openDocument: openDocument };
@@ -130,7 +131,7 @@ var MistySDK = { Y: Y, agentOfCall: agentOfCall, bindMonacoModel: bindMonacoMode
 
   var tools = [
     {
-      name: "read_diagram",
+      name: "text_read",
       description: "Read the open Mermaid diagram's source and which Space file it is. Everyone with the file open edits the same text live.",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       outputSchema: {
@@ -147,7 +148,7 @@ var MistySDK = { Y: Y, agentOfCall: agentOfCall, bindMonacoModel: bindMonacoMode
       phrase: "Read the diagram",
     },
     {
-      name: "write_diagram",
+      name: "text_write",
       description: "Replace the open diagram's Mermaid source. The preview redraws, and everyone with the file open sees it as your change.",
       inputSchema: {
         type: "object",
@@ -165,7 +166,7 @@ var MistySDK = { Y: Y, agentOfCall: agentOfCall, bindMonacoModel: bindMonacoMode
       phrase: "Wrote the diagram",
     },
     {
-      name: "replace_text",
+      name: "text_replace",
       description: "Replace one exact piece of the diagram's source with another, leaving the rest as it is, so edits others make at the same time are kept.",
       inputSchema: {
         type: "object",
@@ -186,7 +187,7 @@ var MistySDK = { Y: Y, agentOfCall: agentOfCall, bindMonacoModel: bindMonacoMode
       phrase: "Edited the diagram",
     },
     {
-      name: "undo_my_change",
+      name: "text_undo",
       description: "Take back your own last change to the diagram, leaving everyone else's as they are.",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       outputSchema: {
@@ -203,15 +204,15 @@ var MistySDK = { Y: Y, agentOfCall: agentOfCall, bindMonacoModel: bindMonacoMode
   function call(name, args, context) {
     var input = object(args);
     var current = needModel();
-    var agent = name === "read_diagram" ? null : agentIn(context);
+    var agent = name === "text_read" ? null : agentIn(context);
     switch (name) {
-      case "read_diagram":
+      case "text_read":
         return {
           file: opened && opened.file ? opened.file.name : null,
           live: !!room,
           source: current.getValue(),
         };
-      case "write_diagram": {
+      case "text_write": {
         if (typeof input.source !== "string") throw new Error("Give the whole diagram in Mermaid syntax as source.");
         var source = input.source.replace(/\r\n?/g, "\n");
         if (agent) {
@@ -226,8 +227,8 @@ var MistySDK = { Y: Y, agentOfCall: agentOfCall, bindMonacoModel: bindMonacoMode
         current.pushEditOperations([], [{ range: current.getFullModelRange(), text: source }], function () { return null; });
         return { ok: true };
       }
-      case "replace_text": {
-        if (typeof input.find !== "string" || !input.find || typeof input.replace !== "string") throw new Error("Give the text to find, as it appears in read_diagram's source, and what replaces it.");
+      case "text_replace": {
+        if (typeof input.find !== "string" || !input.find || typeof input.replace !== "string") throw new Error("Give the text to find, as it appears in text_read's source, and what replaces it.");
         var replacement = input.replace.replace(/\r\n?/g, "\n");
         if (agent) {
           var mirrored = agent.doc.getText(TEXT);
@@ -246,27 +247,28 @@ var MistySDK = { Y: Y, agentOfCall: agentOfCall, bindMonacoModel: bindMonacoMode
         current.pushEditOperations([], [{ range: new monaco.Range(start.lineNumber, start.column, end.lineNumber, end.column), text: replacement }], function () { return null; });
         return { ok: true };
       }
-      case "undo_my_change":
-        if (!agent) throw new Error("Only a live diagram keeps each agent's own changes to undo. Put the text back with replace_text instead.");
+      case "text_undo":
+        if (!agent) throw new Error("Only a live diagram keeps each agent's own changes to undo. Put the text back with text_replace instead.");
         return { undone: agent.undo() };
       default:
-        throw new Error("The Mermaid editor has no tool called " + name + ". Its tools are read_diagram, write_diagram, replace_text and undo_my_change.");
+        throw new Error("The Mermaid editor has no tool called " + name + ". Its tools are text_read, text_write, text_replace and text_undo.");
     }
   }
 
-  var context = document.modelContext;
-  if (context && typeof context.registerTool === "function") {
-    tools.forEach(function (tool) {
-      context.registerTool({
-        name: tool.name,
-        title: tool.title,
-        description: tool.description,
-        inputSchema: tool.inputSchema,
-        outputSchema: tool.outputSchema,
-        annotations: tool.annotations,
-        phrase: tool.phrase,
-        execute: function (input, options) { return call(tool.name, input, options || {}); },
-      }).catch(function () {});
-    });
-  }
+  var verbs = {};
+  var own = [];
+  tools.forEach(function (tool) {
+    var page = {
+      title: tool.title,
+      description: tool.description,
+      inputSchema: tool.inputSchema,
+      outputSchema: tool.outputSchema,
+      annotations: tool.annotations,
+      phrase: tool.phrase,
+      execute: function (input, options) { return call(tool.name, input, options || {}); },
+    };
+    if (tool.name.indexOf("text_") === 0) verbs[tool.name.slice("text_".length)] = page;
+    else own.push(Object.assign({ name: tool.name }, page));
+  });
+  provideText(verbs, own).catch(function () {});
 })();

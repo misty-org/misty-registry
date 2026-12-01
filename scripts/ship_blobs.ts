@@ -56,7 +56,7 @@ function forget(name: string, groups: (data: any) => Record<string, any>[], blob
   console.error(`work/${name}: forgot ${dropped} blob(s) that aren't hosted; the next run makes them again`);
 }
 
-forget("bundles.json", (data) => [data.skills ?? {}, data.templates ?? {}, data.plugins ?? {}], (record) => record.bundle?.sha256);
+forget("bundles.json", (data) => [data.skills ?? {}, data.plugins ?? {}], (record) => record.bundle?.sha256);
 forget("images.json", (data) => [data.images ?? {}, data.avatars ?? {}], (record) => record.sha256);
 
 console.log(`blobs: ${uploaded} uploaded, ${already} of the ${local.size} made here already hosted`);

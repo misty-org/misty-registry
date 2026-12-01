@@ -11,6 +11,7 @@
     "brief": "EffectCraft makes motion graphics like After Effects: compositions of layers (text, solids, shapes, footage) animated over time with effects. The menus are along the top, the Project panel and the Composition viewer above the Timeline, with Effect Controls, Character and Align panels around them. It saves .ecproj projects, imports and exports Lottie and AEP, and renders MP4, WebM, GIF and image sequences.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the project (its items, and every composition with its layers by name and kind and a text layer's words) and inspect_ui reads the app's state (the active composition, time and selection). Common commands: comp.new {name?, width?, height?, duration?}, layer.newText {text, position?: [x, y], size?} (the layer is named after its text), layer.newSolid {name?, color?}, layer.newShape, file.save. A composition must be active before adding layers. Read the document after a change to check it.",
     "logo": "logo.png",
     "entry": "index.html",
+    "category": "timeline",
     "opens": [
       "video/*"
     ],
@@ -20,10 +21,10 @@
     "permissions": [
       "files"
     ],
-    "mcp": "adapter",
-    "adapter": "misty/adapter.js"
+    "mcp": "integration",
+    "integration": "misty/integration.js"
   },
-  "adapter_shared": "craft",
+  "integration_shared": "craft",
   "add_copies": [
     {
       "from": "snippets",

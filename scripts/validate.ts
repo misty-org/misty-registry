@@ -1,13 +1,13 @@
 // CI: the registry is what every Misty installs from, so every entry must be complete and safe before it can land.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { built } from "./build.ts";
-import { withAdapters } from "./files.ts";
+import { withIntegrations } from "./files.ts";
 import { pinnedApps } from "./index.ts";
 import { CATEGORY_IDS, MOST_ROOT_BYTES, MOST_SHARD_BYTES } from "./kinds.ts";
-import { briefProblems, engineProblems, entryProblems, mcpProblems, ignoreProblems, modelProblems, pluginProblems, policyProblems, skillProblems, sourceConfigProblems, speechProblems, templateProblems, toolProblems } from "./lib.ts";
+import { briefProblems, engineProblems, entryProblems, mcpProblems, ignoreProblems, modelProblems, pluginProblems, policyProblems, skillProblems, sourceConfigProblems, speechProblems, toolProblems } from "./lib.ts";
 
 const root = new URL("../", import.meta.url);
-const current = await withAdapters(pinnedApps());
+const current = await withIntegrations(pinnedApps());
 const pins = { apps: current.apps };
 const problems: string[] = [...current.problems];
 if (!Array.isArray(pins.apps)) problems.push("index.min.json: apps must be a list");
@@ -18,7 +18,7 @@ for (const app of pins.apps ?? []) {
   seen.add(app.id);
 }
 // Every app that is described here is pinned, and nothing is pinned that isn't.
-// An app's own folder (`apps/<id>/`) holds its adapter; only `apps/<id>.json` describes an app.
+// An app's own folder (`apps/<id>/`) holds its integration; only `apps/<id>.json` describes an app.
 const described = readdirSync(new URL("apps/", root))
   .filter((name) => name.endsWith(".json"))
   .map((name) => name.replace(/\.json$/, ""));
@@ -43,18 +43,18 @@ for (const id of described) {
   if (!CATEGORY_IDS.has(config.category)) problems.push(`${id}: category must be one of scripts/kinds.ts's CATEGORIES`);
   problems.push(...briefProblems(manifest, id));
   const read = (path) => (existsSync(new URL(path, root)) ? readFileSync(new URL(path, root), "utf8") : undefined);
-  const adapterPath =
-    manifest.mcp === "adapter" || manifest.collab === "adapter"
-      ? typeof config.adapter_shared === "string"
-        ? `adapters/${config.adapter_shared}.js`
-        : `${config.build ? "builds" : "apps"}/${id}/adapter.js`
+  const integrationPath =
+    manifest.mcp === "integration" || manifest.collab === "integration"
+      ? typeof config.integration_shared === "string"
+        ? `integrations/${config.integration_shared}.js`
+        : `${config.build ? "builds" : "apps"}/${id}/integration.js`
       : undefined;
-  if (adapterPath && !existsSync(new URL(adapterPath, root))) problems.push(`${id}: ${adapterPath} is missing`);
+  if (integrationPath && !existsSync(new URL(integrationPath, root))) problems.push(`${id}: ${integrationPath} is missing`);
   const pagePath = config.build && typeof manifest.entry === "string" && !manifest.entry.split("/").includes("..") ? `builds/${id}/app/${manifest.entry}` : undefined;
   problems.push(
     ...policyProblems(id, manifest, {
-      adapter: adapterPath && read(adapterPath),
-      adapterPath,
+      integration: integrationPath && read(integrationPath),
+      integrationPath,
       page: pagePath && read(pagePath),
       pagePath,
     }),
@@ -109,7 +109,6 @@ for (const name of readdirSync(new URL("ignore/", root)).filter((file) => file.e
 const kinds: [string, (entry: any) => string[]][] = [
   ["plugins", pluginProblems],
   ["skills", skillProblems],
-  ["templates", templateProblems],
   ["mcps", mcpProblems],
 ];
 const counts = {};
@@ -163,5 +162,5 @@ if (problems.length) {
   process.exit(1);
 }
 console.log(
-  `index.min.json: ${seen.size} app(s), ${counts.plugins.ids.size} plugin(s), ${counts.skills.ids.size} skill(s) and ${counts.templates.ids.size} agent template(s) and ${counts.mcps.ids.size} MCP server(s) by hand, and ${sourceIds.size} source(s), ${speechIds.size} speech model(s), ${modelIds.size} text and picture model(s), ${toolIds.size} tool(s), ${ignoreIds.size} ignore template(s) valid.`,
+  `index.min.json: ${seen.size} app(s), ${counts.plugins.ids.size} plugin(s), ${counts.skills.ids.size} skill(s) and ${counts.mcps.ids.size} MCP server(s) by hand, and ${sourceIds.size} source(s), ${speechIds.size} speech model(s), ${modelIds.size} text and picture model(s), ${toolIds.size} tool(s), ${ignoreIds.size} ignore template(s) valid.`,
 );

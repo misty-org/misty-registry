@@ -1,4 +1,5 @@
 import { connect, openDocument } from "@misty/sdk";
+import { beepboxTimeline, provideTimeline } from "@misty/sdk/timeline";
 
 var MistySDK = { connect: connect, openDocument: openDocument };
 
@@ -147,89 +148,21 @@ var MistySDK = { connect: connect, openDocument: openDocument };
   }
 
   function summary() {
-    var json = currentJson();
-    var channels = Array.isArray(json.channels) ? json.channels : [];
-    return {
-      file: fileName || null,
-      playing: !!(song.synth && song.synth.playing),
-      scale: json.scale,
-      key: json.key,
-      beats_per_minute: json.beatsPerMinute,
-      beats_per_bar: json.beatsPerBar,
-      ticks_per_beat: json.ticksPerBeat,
-      intro_bars: json.introBars,
-      loop_bars: json.loopBars,
-      bars: channels.length ? (channels[0].sequence || []).length : 0,
-      channels: channels.map(function (channel, index) {
-        return {
-          index: index,
-          type: channel.type,
-          instruments: (channel.instruments || []).map(function (instrument) { return instrument.type; }),
-          patterns: (channel.patterns || []).length,
-          sequence: channel.sequence || [],
-        };
-      }),
-    };
+    return Object.assign(
+      { file: fileName || null, playing: !!(song.synth && song.synth.playing) },
+      beepboxTimeline(currentJson()),
+    );
   }
 
   var tools = [
     {
-      name: "read_song",
-      description: "Read the open BeepBox song: its tempo, key, scale, bars and each channel's instruments, patterns and the pattern each bar plays. Pass full to get the whole song as BeepBox's own JSON, the same JSON write_song takes.",
-      inputSchema: {
-        type: "object",
-        properties: { full: { type: "boolean", description: "Return the whole song as BeepBox JSON." } },
-        additionalProperties: false,
-      },
-      outputSchema: {
-        type: "object",
-        description: "A summary of the song, or with full the whole song as BeepBox's own JSON (its format, version, scale, key, beatsPerMinute, channels and the rest).",
-        properties: {
-          file: { type: ["string", "null"], description: "The Space file the song is in." },
-          playing: { type: "boolean" },
-          scale: { type: "string" },
-          key: { type: "string" },
-          beats_per_minute: { type: "number" },
-          beats_per_bar: { type: "number" },
-          ticks_per_beat: { type: "number" },
-          intro_bars: { type: "number" },
-          loop_bars: { type: "number" },
-          bars: { type: "number" },
-          channels: {
-            type: "array",
-            items: {
-              type: "object",
-              properties: {
-                index: { type: "number" },
-                type: { type: "string" },
-                instruments: { type: "array", items: { type: "string" } },
-                patterns: { type: "number" },
-                sequence: { type: "array", items: { type: "number" } },
-              },
-            },
-          },
-        },
-        additionalProperties: true,
-      },
-      annotations: { readOnlyHint: true },
+      name: "timeline_read",
+      description: "Read the open BeepBox song as a timeline in bars: each channel is a track (its kind, instruments and how many patterns it has) and each bar that plays a pattern is a clip, with the song's tempo (beats_per_minute), key, scale and beats per bar, which file it is in and whether it is playing. Pass full for the whole song as BeepBox's own JSON in timeline as well, the JSON timeline_write takes.",
       phrase: "Read the song",
     },
     {
-      name: "write_song",
-      description: "Replace the open song with BeepBox JSON, as BeepBox's own export writes it (read it first with read_song and full). It is saved in the Space's file.",
-      inputSchema: {
-        type: "object",
-        properties: { song: { type: "object", description: "The whole song as BeepBox JSON." } },
-        required: ["song"],
-        additionalProperties: false,
-      },
-      outputSchema: {
-        type: "object",
-        properties: { ok: { type: "boolean", description: "True once the song is replaced." } },
-        required: ["ok"],
-        additionalProperties: false,
-      },
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      name: "timeline_write",
+      description: "Replace the open song with BeepBox JSON in timeline, as timeline_read with full gives it. It is saved in the Space's file.",
       phrase: "Wrote the song",
     },
     {
@@ -264,11 +197,11 @@ var MistySDK = { connect: connect, openDocument: openDocument };
     var input = object(args);
     var current = needSong();
     switch (name) {
-      case "read_song":
-        return input.full ? currentJson() : summary();
-      case "write_song": {
-        var json = object(input.song);
-        if (!Array.isArray(json.channels)) throw new Error("The song has no channels. Read it with read_song and full, change that JSON and pass it back whole.");
+      case "timeline_read":
+        return input.full ? Object.assign(summary(), { timeline: currentJson() }) : summary();
+      case "timeline_write": {
+        var json = object(input.timeline);
+        if (!Array.isArray(json.channels)) throw new Error("The song has no channels. Read it with timeline_read and full, change its timeline JSON and pass it back whole.");
         var next = normalized(json);
         window.location.hash = next.toBase64String();
         return { ok: true };
@@ -280,25 +213,24 @@ var MistySDK = { connect: connect, openDocument: openDocument };
         current.performance.pause();
         return { playing: false };
       default:
-        throw new Error("BeepBox has no tool called " + name + ". Its tools are read_song, write_song, play and pause.");
+        throw new Error("BeepBox has no tool called " + name + ". Its tools are timeline_read, timeline_write, play and pause.");
     }
   }
 
-  var context = document.modelContext;
-  if (context && typeof context.registerTool === "function") {
-    tools.forEach(function (tool) {
-      context.registerTool({
-        name: tool.name,
-        title: tool.title,
-        description: tool.description,
-        inputSchema: tool.inputSchema,
-        outputSchema: tool.outputSchema,
-        annotations: tool.annotations,
-        phrase: tool.phrase,
-        execute: function (input, options) { return call(tool.name, input, options || {}); },
-      }).catch(function () {});
-    });
-  } else {
-    window.mistyAdapter = { tools: tools, call: call };
-  }
+  var verbs = {};
+  var own = [];
+  tools.forEach(function (tool) {
+    var page = {
+      title: tool.title,
+      description: tool.description,
+      inputSchema: tool.inputSchema,
+      outputSchema: tool.outputSchema,
+      annotations: tool.annotations,
+      phrase: tool.phrase,
+      execute: function (input, options) { return call(tool.name, input, options || {}); },
+    };
+    if (tool.name.indexOf("timeline_") === 0) verbs[tool.name.slice("timeline_".length)] = page;
+    else own.push(Object.assign({ name: tool.name }, page));
+  });
+  provideTimeline(verbs, own).catch(function () {});
 })();

@@ -6,8 +6,5 @@
   "plugins": {
     "index": ".claude-plugin/marketplace.json"
   },
-  "skills": {},
-  "templates": {
-    "match": "(^|/)agents/[^/]+\\.md$"
-  }
+  "skills": {}
 }

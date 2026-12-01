@@ -1,13 +1,13 @@
 // Reads each source in sources/<id>.json at its repository's latest commit, fetching only the files it reads, and writes
-// what it holds, pinned to that commit, to work/crawled/<id>.json (built from, never committed): the skills (folders with a SKILL.md) and agent templates (Markdown files with a name
-// and description) it carries. Only what has a license Misty may carry is kept; everything else is counted and left out.
+// what it holds, pinned to that commit, to work/crawled/<id>.json (built from, never committed): the skills (folders with a SKILL.md) and plugins
+// it carries. Only what has a license Misty may carry is kept; everything else is counted and left out.
 //   node scripts/crawl.ts [--jobs 8] [id...]
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { categorize, cut, detectLicense, digestOf, entryId, frontmatter, isLicenseFile, namedLicense, slug, starsOf, title } from "./crawl_lib.ts";
-import { pluginProblems, skillProblems, templateProblems } from "./lib.ts";
+import { pluginProblems, skillProblems } from "./lib.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const work = join(root, "work", "crawl");
@@ -30,12 +30,6 @@ const SPARSE = [
   "**/.mcp.json", "**/hooks/", "**/hooks.json",
 ];
 
-/** Only the files the crawl reads: a source that names its own template files needs its Markdown too. */
-const sparseFor = (source) => {
-  const own = source.templates && (source.templates.paths?.length || (source.templates.match && !source.templates.match.includes("agents/")));
-  return own ? [...SPARSE, "*.md"] : SPARSE;
-};
-
 function checkout(source, commit) {
   const folder = join(work, source.id);
   let head = "";
@@ -47,7 +41,7 @@ function checkout(source, commit) {
   mkdirSync(folder, { recursive: true });
   git(folder, "init", "--quiet");
   git(folder, "remote", "add", "origin", `https://github.com/${source.repo}.git`);
-  git(folder, "sparse-checkout", "set", "--no-cone", ...sparseFor(source));
+  git(folder, "sparse-checkout", "set", "--no-cone", ...SPARSE);
   git(folder, "fetch", "--quiet", "--depth", "1", "--filter=blob:none", "origin", commit);
   git(folder, "checkout", "--quiet", "FETCH_HEAD");
   return folder;
@@ -91,11 +85,11 @@ export function crawl(source, folder, commit, taken, rank = 0) {
   const files = walk(folder, "");
   const skipped = { license: 0, invalid: 0, duplicate: 0 };
   const repoLicense = licenseIn(folder, "", files);
-  const found = { plugins: [], skills: [], templates: [] };
+  const found = { plugins: [], skills: [] };
   const ids = new Map();
   const maker = source.maker ?? source.repo.split("/")[0];
   const limit = source.limit ?? 500;
-  const checks = { plugins: pluginProblems, skills: skillProblems, templates: templateProblems };
+  const checks = { plugins: pluginProblems, skills: skillProblems };
   const add = (kind, entry, parent) => {
     if (found[kind].length >= limit) return;
     const key = `${kind}/`;
@@ -145,36 +139,6 @@ export function crawl(source, folder, commit, taken, rank = 0) {
       );
     }
   }
-  if (source.templates) {
-    const match = source.templates.match ? new RegExp(source.templates.match) : null;
-    for (const path of files.filter(
-      (file) => file.endsWith(".md") && !SKIP_FILES.test(posix.basename(file)) && inside(file, source.templates.paths) && (!match || match.test(file)),
-    )) {
-      const text = read(folder, path) ?? "";
-      const meta = frontmatter(text);
-      if (!meta.name || !meta.description) continue;
-      if (!repoLicense) {
-        skipped.license += 1;
-        continue;
-      }
-      const base = source.templates.paths?.length ? source.templates.paths.find((one) => path.startsWith(`${one}/`)) : null;
-      const rest = (base ? path.slice(base.length + 1) : path).split("/");
-      add(
-        "templates",
-        {
-          id: entryId(source.id, posix.basename(path, ".md")),
-          name: cut(title(meta.name), 60),
-          description: cut(meta.description, 200),
-          maker,
-          license: repoLicense,
-          category: categorize(rest.length > 1 ? rest[0] : "", meta.name, meta.description),
-          source: { repo: source.repo, commit, path },
-          digest: digestOf(text),
-        },
-        slug(rest.length > 1 ? rest[0] : ""),
-      );
-    }
-  }
   if (source.plugins) {
     const index = JSON.parse(read(folder, source.plugins.index) ?? "{}");
     for (const plugin of Array.isArray(index.plugins) ? index.plugins : []) {
@@ -218,13 +182,13 @@ export function crawl(source, folder, commit, taken, rank = 0) {
     }
   }
   const by = (a, b) => a.id.localeCompare(b.id);
-  return { plugins: found.plugins.sort(by), skills: found.skills.sort(by), templates: found.templates.sort(by), skipped };
+  return { plugins: found.plugins.sort(by), skills: found.skills.sort(by), skipped };
 }
 
 /** Where each hand-listed entry comes from, so a crawl never lists the same thing twice. */
 function listed() {
   const taken = new Set();
-  for (const kind of ["plugins", "skills", "templates"]) {
+  for (const kind of ["plugins", "skills"]) {
     for (const name of readdirSync(join(root, kind)).filter((file) => file.endsWith(".json"))) {
       const entry = JSON.parse(readFileSync(join(root, kind, name), "utf8"));
       taken.add(`${entry.source.repo}/${entry.source.path}`);
@@ -272,7 +236,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
       );
       const { skipped } = found;
       console.log(
-        `${source.id}: ${found.plugins.length} plugins, ${found.skills.length} skills, ${found.templates.length} templates at ${commit.slice(0, 8)}; left out ${skipped.license} by license, ${skipped.invalid} incomplete, ${skipped.duplicate} duplicate`,
+        `${source.id}: ${found.plugins.length} plugins, ${found.skills.length} skills at ${commit.slice(0, 8)}; left out ${skipped.license} by license, ${skipped.invalid} incomplete, ${skipped.duplicate} duplicate`,
       );
     } catch (error) {
       console.error(`${source.id}: left out this time, ${String(error.message).split("\n")[0]}`);

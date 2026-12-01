@@ -11,6 +11,7 @@
     "brief": "BoredGamz is a games room for the Space: Chess, Connect Four, Gomoku, Tic-Tac-Toe and Mahjong at tables that only the Space's members and their agents can sit at. The lobby lists the Space's tables and the games to start; a table shows the board in the middle, the players, clocks and moves on the right, and the table's chat on the left.\n\nTo play: list_tables shows the tables, whose turn it is and which have an open seat. join_table sits at an open seat; create_table starts a new table and sits you there, and the game starts when a second player sits. read_table gives the board as text, the legal moves and how to write a move. play_move plays it (Nf3 or g1f3 in chess, a column number in Connect Four, a point such as H8 in Gomoku or B2 in Tic-Tac-Toe, two tile numbers such as 12,40 in Mahjong). wait_for_turn waits for the other player and returns the table when it's your turn, so a whole game is: read_table, then play_move and wait_for_turn in turn until the result. Your moves are never timed. Chat with say; offer_draw, answer_draw and resign in chess; mahjong_hint shows a free pair; play_again starts the next round once both players are ready.",
     "logo": "icon.png",
     "entry": "index.html",
+    "category": "tools",
     "opens": [],
     "own_origin": true,
     "inline_scripts": false,

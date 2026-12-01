@@ -3,8 +3,5 @@
   "name": "FigMirror",
   "repo": "VILA-Lab/FigMirror",
   "priority": 100,
-  "skills": {},
-  "templates": {
-    "match": "(^|/)agents/[^/]+\\.md$"
-  }
+  "skills": {}
 }

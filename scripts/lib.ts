@@ -15,6 +15,7 @@ export const LICENSES = new Set([
   "PostgreSQL", "UPL-1.0", "Unlicense", "Zlib", "MIT OR Apache-2.0",
 ]);
 export const BUILT_LICENSES = new Set(["MIT", "Apache-2.0", "MIT OR Apache-2.0"]);
+export const CATEGORIES = new Set(["tools", "text", "canvas", "scene", "image", "timeline", "pages", "table", "notebook", "records", "map"]);
 export const PERMISSIONS = new Set(["files", "chat.post", "rooms", "members"]);
 /** The most a maker's release may be, as Misty's installer allows. */
 export const MAX_ZIP_BYTES = 256 * 1024 * 1024;
@@ -219,9 +220,10 @@ export function entryProblems(app, { local = false } = {}) {
       "permissions must be known and listed once",
     );
     need(
-      manifest.mcp === undefined || ["frame", "adapter", "mcp-apps"].includes(manifest.mcp),
-      "manifest mcp must be frame, adapter or mcp-apps",
+      manifest.mcp === undefined || ["frame", "integration", "mcp-apps"].includes(manifest.mcp),
+      "manifest mcp must be frame, integration or mcp-apps",
     );
+    need(CATEGORIES.has(manifest.category), `manifest category must be one of ${[...CATEGORIES].join(", ")}`);
     problems.push(...briefProblems(manifest, app?.id));
   }
   if (app?.server_program !== undefined) problems.push(...serverProblems(app, upstream));
@@ -257,10 +259,10 @@ function inlineScripts(html: string) {
   return { tags, handlers };
 }
 
-export function policyProblems(id: string, manifest, { adapter, adapterPath, page, pagePath }: { adapter?: string; adapterPath?: string; page?: string; pagePath?: string }) {
+export function policyProblems(id: string, manifest, { integration, integrationPath, page, pagePath }: { integration?: string; integrationPath?: string; page?: string; pagePath?: string }) {
   const problems = [];
-  if (adapter !== undefined && !manifest?.eval_scripts && EVALS.some((pattern) => pattern.test(withoutComments(adapter)))) {
-    problems.push(`${id}: ${adapterPath} runs code from a string (eval, new Function or a string timer), which its page refuses without eval_scripts`);
+  if (integration !== undefined && !manifest?.eval_scripts && EVALS.some((pattern) => pattern.test(withoutComments(integration)))) {
+    problems.push(`${id}: ${integrationPath} runs code from a string (eval, new Function or a string timer), which its page refuses without eval_scripts`);
   }
   if (page !== undefined && !manifest?.inline_scripts) {
     const { tags, handlers } = inlineScripts(page);
@@ -654,13 +656,6 @@ export function skillProblems(entry) {
   return listingProblems(entry, "skills", "repo", []).problems;
 }
 
-/** An agent template (`templates/<id>.json`): a Markdown file of ready-made instructions to start an agent from. */
-export function templateProblems(entry) {
-  const { problems, need } = listingProblems(entry, "templates", "repo", []);
-  need(typeof entry?.source?.path === "string" && entry.source.path.endsWith(".md"), "a template's path is its Markdown file");
-  return problems;
-}
-
 /**
  * A plugin (`plugins/<id>.json`): a bundle in a marketplace of its maker's repository, pinned at one commit. It says
  * what it brings (`includes`) so a person can tell a plugin of skills from one of agents, commands or tools.
@@ -729,7 +724,7 @@ export function mcpProblems(entry) {
 }
 
 /**
- * A source (`sources/<id>.json`): a public repository the crawl reads plugins, skills and agent templates from.
+ * A source (`sources/<id>.json`): a public repository the crawl reads plugins and skills from.
  * Everything it finds is pinned to the commit it was read at.
  */
 export function sourceConfigProblems(entry) {
@@ -742,13 +737,13 @@ export function sourceConfigProblems(entry) {
   need(entry?.ref === undefined || /^[A-Za-z0-9._\/-]{1,100}$/.test(entry.ref), "ref must be a branch or tag name");
   need(entry?.limit === undefined || (Number.isInteger(entry.limit) && entry.limit >= 1 && entry.limit <= 1000), "limit is 1 to 1000");
   need(entry?.priority === undefined || (Number.isInteger(entry.priority) && entry.priority >= 1 && entry.priority <= 1000), "priority is 1 to 1000, the lowest winning when two sources list the same thing");
-  need(entry?.skills !== undefined || entry?.templates !== undefined || entry?.plugins !== undefined, "a source holds plugins, skills, templates or any of them");
-  for (const kind of ["skills", "templates", "plugins"]) {
+  need(entry?.skills !== undefined || entry?.plugins !== undefined, "a source holds plugins, skills or both");
+  for (const kind of ["skills", "plugins"]) {
     const part = entry?.[kind];
     if (part === undefined) continue;
     need(part && typeof part === "object" && !Array.isArray(part), `${kind} must be an object`);
     if (!part || typeof part !== "object") continue;
-    const allowed = kind === "skills" ? ["paths"] : kind === "templates" ? ["paths", "match"] : ["index"];
+    const allowed = kind === "skills" ? ["paths"] : ["index"];
     need(Object.keys(part).every((key) => allowed.includes(key)), `${kind} says only ${allowed.join(", ")}`);
     need(
       part.paths === undefined || (Array.isArray(part.paths) && part.paths.length <= 32 && part.paths.every(safePath)),
@@ -756,20 +751,9 @@ export function sourceConfigProblems(entry) {
     );
     need(part.index === undefined || safePath(part.index), "plugins.index must be the marketplace file inside the repository");
     need(kind !== "plugins" || part.index !== undefined, "plugins.index names the marketplace file, usually .claude-plugin/marketplace.json");
-    if (part.match !== undefined) {
-      let valid = typeof part.match === "string" && part.match.length <= 120;
-      if (valid) {
-        try {
-          new RegExp(part.match);
-        } catch {
-          valid = false;
-        }
-      }
-      need(valid, "templates.match must be a short regular expression");
-    }
   }
   need(
-    Object.keys(entry ?? {}).every((key) => ["id", "name", "repo", "maker", "ref", "limit", "priority", "skills", "templates", "plugins"].includes(key)),
+    Object.keys(entry ?? {}).every((key) => ["id", "name", "repo", "maker", "ref", "limit", "priority", "skills", "plugins"].includes(key)),
     "a source says only its name, repo, maker, ref, limit, priority and what it holds",
   );
   return problems;

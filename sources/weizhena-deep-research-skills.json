@@ -3,8 +3,5 @@
   "name": "Deep-Research-skills",
   "repo": "Weizhena/Deep-Research-skills",
   "priority": 100,
-  "skills": {},
-  "templates": {
-    "match": "(^|/)agents/[^/]+\\.md$"
-  }
+  "skills": {}
 }

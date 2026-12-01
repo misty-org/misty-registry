@@ -5,8 +5,5 @@
   "priority": 100,
   "plugins": {
     "index": ".claude-plugin/marketplace.json"
-  },
-  "templates": {
-    "match": "(^|/)agents/[^/]+\\.md$"
   }
 }

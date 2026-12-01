@@ -10,7 +10,7 @@ import { pathToFileURL } from "node:url";
 import { currentApps } from "./files.ts";
 import { INDEX_SCHEMA, minified, pinnedApps } from "./index.ts";
 import { CATEGORIES, dedupe, LISTINGS } from "./kinds.ts";
-import { makerLogin, pluginProblems, skillProblems, templateProblems } from "./lib.ts";
+import { makerLogin, pluginProblems, skillProblems } from "./lib.ts";
 
 const root = new URL("../", import.meta.url);
 const entries = (folder: string) =>
@@ -50,11 +50,11 @@ function appWithBlobs(app: any, images: any) {
 }
 
 /** What a crawled entry must hold to be listed, checked again at build so an older crawl never lists what a newer rule refuses. */
-const CRAWL_CHECKS: Record<string, (entry: any) => string[]> = { plugins: pluginProblems, skills: skillProblems, templates: templateProblems };
+const CRAWL_CHECKS: Record<string, (entry: any) => string[]> = { plugins: pluginProblems, skills: skillProblems };
 
 /**
  * A listing's hand-written entries (which always win) and what each source's crawl found, as one entry per thing. Misty
- * installs a skill, template or plugin from its bundle, so once the bundle step has run, one it couldn't bundle (its
+ * installs a skill or plugin from its bundle, so once the bundle step has run, one it couldn't bundle (its
  * folder only a link at that commit, or too large) isn't listed, and a new one waits for the run that bundles it.
  */
 function listing(kind: (typeof LISTINGS)[number], bundles: any, images: any) {

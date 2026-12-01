@@ -11,6 +11,7 @@
     "brief": "Craft Anything looks at any file and says what it is: its kind, how sure it is, its facts, and what it can't tell. It has an Open button and takes a dropped file; it changes nothing and saves nothing.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the answer on screen (open, file_name, summary, confidence, facts, limitations, details) and inspect_ui reads the view. Its one command is file.open: run execute with command file.open and the file from your working folder as file, or with params {name, data} where data is the file's contents in base64. Then read the answer with inspect_document.",
     "logo": "logo.png",
     "entry": "index.html",
+    "category": "tools",
     "opens": [],
     "own_origin": true,
     "inline_scripts": true,
@@ -18,10 +19,10 @@
     "permissions": [
       "files"
     ],
-    "mcp": "adapter",
-    "adapter": "misty/adapter.js"
+    "mcp": "integration",
+    "integration": "misty/integration.js"
   },
-  "adapter_shared": "craft",
+  "integration_shared": "craft",
   "add_copies": [
     {
       "from": "snippets",

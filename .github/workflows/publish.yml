@@ -38,7 +38,7 @@ jobs:
       - run: npm run check
       - name: Upload the scripts the registry names
         run: node scripts/ship_files.ts
-      - name: Read the sources for plugins, skills and agent templates
+      - name: Read the sources for plugins and skills
         run: node scripts/crawl.ts --jobs 8
       - name: Restore what the last run made of the blobs
         uses: actions/cache/restore@v6
@@ -51,7 +51,7 @@ jobs:
           restore-keys: registry-blobs-
       - name: Start from what the bucket kept when the cache has nothing
         run: node scripts/blob_state.ts restore
-      - name: Bundle each plugin, skill and agent template at its commit
+      - name: Bundle each plugin and skill at its commit
         run: node scripts/bundle.ts --jobs 8
       - name: Copy the apps' pictures and the makers' faces
         run: node scripts/mirror_images.ts --jobs 8

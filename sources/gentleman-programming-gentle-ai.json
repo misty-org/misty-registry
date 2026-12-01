@@ -3,8 +3,5 @@
   "name": "gentle-ai",
   "repo": "Gentleman-Programming/gentle-ai",
   "priority": 100,
-  "skills": {},
-  "templates": {
-    "match": "(^|/)agents/[^/]+\\.md$"
-  }
+  "skills": {}
 }

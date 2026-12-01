@@ -7,7 +7,7 @@ import { sdkAt } from "./build_apps.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(root, "work", "files");
-const SDK_PIN = join(root, "adapters", "sdk.json");
+const SDK_PIN = join(root, "integrations", "sdk.json");
 const LOCAL_SDK = join(root, "..", "misty-sdk", "packages", "sdk");
 const COMMIT = /^[0-9a-f]{40}$/;
 const CREDITS: [string, string][] = [
@@ -18,7 +18,7 @@ const CREDITS: [string, string][] = [
 
 export function pinnedSdk(): string {
   const commit = JSON.parse(readFileSync(SDK_PIN, "utf8")).commit;
-  if (typeof commit !== "string" || !COMMIT.test(commit)) throw new Error("adapters/sdk.json must name the full misty-sdk commit adapters bundle");
+  if (typeof commit !== "string" || !COMMIT.test(commit)) throw new Error("integrations/sdk.json must name the full misty-sdk commit integrations bundle with");
   return commit;
 }
 
@@ -40,7 +40,7 @@ function sources(sdk: string): Map<string, string> {
 
 const bundled = new Map<string, Promise<string>>();
 
-export function bundleAdapter(path: string, { local = false }: { local?: boolean } = {}): Promise<string> {
+export function bundleIntegration(path: string, { local = false }: { local?: boolean } = {}): Promise<string> {
   const sdk = sdkFolder(local);
   const key = `${sdk}\n${path}`;
   const done = bundled.get(key);

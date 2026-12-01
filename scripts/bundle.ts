@@ -1,8 +1,7 @@
-// Makes each listing's bundle: exactly what a skill, agent template or plugin is at its pinned commit, as a
+// Makes each listing's bundle: exactly what a skill or plugin is at its pinned commit, as a
 // deterministic tar.gz blob (scripts/blobs.ts) that Misty installs from and checks by its sha256 and size. Run after
 // the crawl; build.ts adds each entry's `bundle` to the index from work/bundles.json.
 //   skill     the skill's folder at the bundle's top (SKILL.md first), and LICENSE when its license is the repository's
-//   template  the one Markdown file, under its own name
 //   plugin    the plugin's folder at the top (.claude-plugin/plugin.json, skills/, commands/, agents/, hooks/,
 //             .mcp.json and the rest), and LICENSE when its license is the repository's
 // Each repository is fetched once per commit (codeload's tarball, streamed, keeping only the folders listed) into
@@ -20,7 +19,7 @@ import { MAX_BUNDLE_BYTES } from "./lib.ts";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const sources = join(root, "work", "bundle", "src");
 export const BUNDLES = join(root, "work", "bundles.json");
-const KINDS = ["skills", "templates", "plugins"] as const;
+const KINDS = ["skills", "plugins"] as const;
 type Kind = (typeof KINDS)[number];
 
 /** The most one file in a bundle may be, all of a bundle's files together, and how many files it may hold. */
@@ -39,7 +38,7 @@ const json = (path: string) => JSON.parse(readFileSync(path, "utf8"));
 const sameSource = (a: Source, b: Source) => a?.repo === b?.repo && a?.commit === b?.commit && a?.path === b?.path;
 
 export const readBundles = (): Bundles =>
-  existsSync(BUNDLES) ? json(BUNDLES) : { schema: 1, skills: {}, templates: {}, plugins: {} };
+  existsSync(BUNDLES) ? json(BUNDLES) : { schema: 1, skills: {}, plugins: {} };
 
 /** Every listing of files: what each source's crawl found, and the hand-written ones with a `source`. */
 function listings(): Entry[] {
@@ -175,10 +174,6 @@ function repoLicenseFile(fetched: Fetched, license: string) {
 function bundleFiles(entry: Entry, fetched: Fetched): TarFile[] | string {
   const { path: folder } = entry.source;
   const read = (path: string) => readFileSync(join(fetched.dir, path));
-  if (entry.kind === "templates") {
-    if (!fetched.files.has(folder)) return fetched.big.has(folder) ? "its file is too large" : "its file isn't at that commit";
-    return [{ path: posix.basename(folder), data: read(folder) }];
-  }
   if (folder !== "." && ![...fetched.files].some((path) => under(path, folder))) return "its folder isn't at that commit";
   if ([...fetched.big].some((path) => under(path, folder))) return "a file in it is too large";
   const files: TarFile[] = [];
@@ -221,7 +216,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const before = readBundles();
   const all = listings();
   const chosen = wanted.length ? all.filter((entry) => wanted.includes(entry.from) || wanted.includes(entry.id)) : all;
-  const after: Bundles = wanted.length ? before : { schema: 1, skills: {}, templates: {}, plugins: {} };
+  const after: Bundles = wanted.length ? before : { schema: 1, skills: {}, plugins: {} };
   const sorted = (one: Record<string, Mapping>) => Object.fromEntries(Object.entries(one).sort(([a], [b]) => a.localeCompare(b)));
   const save = () =>
     writeFileSync(BUNDLES, `${JSON.stringify({ schema: 1, ...Object.fromEntries(KINDS.map((kind) => [kind, sorted(after[kind])])) })}\n`);

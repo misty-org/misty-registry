@@ -203,7 +203,7 @@ function tools(misty: Misty, api: ExcalidrawImperativeAPI): Tool[] {
   };
   return [
     {
-      name: "read_scene",
+      name: "canvas_read",
       description:
         "Read the board everyone is drawing on: each element's id, type, position, size, colors, text and what it is bound or connected to. Pass ids to read only those.",
       inputSchema: object({ ids: ids("The elements to read; every element when left out.") }),
@@ -220,7 +220,7 @@ function tools(misty: Misty, api: ExcalidrawImperativeAPI): Tool[] {
       },
     },
     {
-      name: "add_elements",
+      name: "canvas_add",
       description:
         "Add elements to the board, given as Excalidraw element skeletons: { type: rectangle | ellipse | diamond | text | arrow | line | frame, x, y, width?, height?, text?, label?: { text }, strokeColor?, backgroundColor?, start?/end?: { id } for arrows, id? }. Placed to the right of what is there unless place_at_given_coordinates is true.",
       inputSchema: object(
@@ -241,7 +241,7 @@ function tools(misty: Misty, api: ExcalidrawImperativeAPI): Tool[] {
       },
     },
     {
-      name: "update_elements",
+      name: "canvas_change",
       description: `Change elements on the board by id. Each change is { id, ...properties }, the properties being any of ${[...EDITABLE].join(", ")}.`,
       inputSchema: object(
         {
@@ -285,7 +285,7 @@ function tools(misty: Misty, api: ExcalidrawImperativeAPI): Tool[] {
       },
     },
     {
-      name: "delete_elements",
+      name: "canvas_remove",
       description: "Delete elements from the board by id, with the text and arrows bound to them.",
       inputSchema: object({ ids: ids("The elements to delete.") }, ["ids"]),
       outputSchema: output({ deleted: ids("The ids of the elements deleted, with the texts and arrows bound to them.") }, ["deleted"]),
@@ -329,7 +329,7 @@ function tools(misty: Misty, api: ExcalidrawImperativeAPI): Tool[] {
       },
     },
     {
-      name: "undo_my_change",
+      name: "canvas_undo",
       description: "Take back your own last change to the board, leaving everyone else's as they are.",
       inputSchema: object({}),
       outputSchema: output({ undone: { type: "boolean", description: "Whether there was a change of yours to take back." } }, ["undone"]),

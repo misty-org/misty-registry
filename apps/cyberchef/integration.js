@@ -310,6 +310,6 @@ import { connect } from "@misty/sdk";
       }).catch(function () {});
     });
   } else {
-    window.mistyAdapter = { tools: tools, call: call };
+    window.mistyIntegration = { tools: tools, call: call };
   }
 })();

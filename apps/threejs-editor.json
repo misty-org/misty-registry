@@ -8,9 +8,10 @@
   "icon": "editor/images/icon.png",
   "manifest": {
     "name": "three.js editor",
-    "brief": "The three.js editor builds 3D scenes: objects (boxes, spheres, cylinders, cones, tori, planes), lights and cameras in a tree. The menus are along the top (File, Edit, Add), the viewport is in the middle, and the scene tree with each object's properties is on the right. It opens and saves .three scene files in the Space, and everyone with the scene open sees it live.\n\nRead the scene with read_scene first: each object's uuid, type, name, position, rotation in degrees, scale, color and children. add_object adds a shape (box, sphere, cylinder, cone, torus, plane) or a light (point_light, directional_light, ambient_light, spot_light), with an optional name, position, rotation, scale and color as #rrggbb. update_object changes an object by uuid, remove_object takes it out with what is in it, and undo_my_change takes back your own last change.",
+    "brief": "The three.js editor builds 3D scenes: objects (boxes, spheres, cylinders, cones, tori, planes), lights and cameras in a tree. The menus are along the top (File, Edit, Add), the viewport is in the middle, and the scene tree with each object's properties is on the right. It opens and saves .three scene files in the Space, and everyone with the scene open sees it live.\n\nRead the scene with scene_read first: each object's uuid, type, name, position, rotation in degrees, scale, color and children. scene_add adds a shape (box, sphere, cylinder, cone, torus, plane) or a light (point_light, directional_light, ambient_light, spot_light), with an optional name, position, rotation, scale and color as #rrggbb. scene_change changes an object by uuid, scene_remove takes it out with what is in it, and scene_undo takes back your own last change.",
     "logo": "editor/images/icon.png",
     "entry": "editor/index.html",
+    "category": "scene",
     "opens": [".three"],
     "own_origin": true,
     "inline_scripts": true,
@@ -18,9 +19,9 @@
     "shim": false,
     "network": [{ "host": "cdn.jsdelivr.net" }],
     "permissions": ["files", "rooms"],
-    "mcp": "adapter",
-    "adapter": "misty/adapter.js",
-    "collab": "adapter"
+    "mcp": "integration",
+    "integration": "misty/integration.js",
+    "collab": "integration"
   },
   "strip_top": false
 }

@@ -11,6 +11,7 @@
     "brief": "DesignCraft lays out pages like InDesign: magazines, flyers and books made of text and picture frames on spreads, with styles and layers. The menus are along the top, the Tools panel on the left, the Control panel under the menus and the Properties, Pages and Layers panels on the right. It opens .designcraft, IDML and InDesign files, saves .designcraft and IDML and exports PDF, PNG, EPUB and HTML; a save writes the file back into the Space.\n\nIts tools: commands lists its commands (search narrows them), execute runs one by id with its params, inspect_document reads the document (pages, spreads, layers and stories, each story with the start of its text) and inspect_ui reads the app's state. It starts with no document: run file.new first. Common commands: frame.create {spread?, rect: [x0, y0, x1, y1], content: \"text\", text} makes a text frame (unknown params are refused), line.create {a, b}, file.save, file.exportPdf. Read the document after a change to check it.",
     "logo": "logo.png",
     "entry": "index.html",
+    "category": "canvas",
     "opens": [],
     "own_origin": true,
     "inline_scripts": true,
@@ -18,10 +19,10 @@
     "permissions": [
       "files"
     ],
-    "mcp": "adapter",
-    "adapter": "misty/adapter.js"
+    "mcp": "integration",
+    "integration": "misty/integration.js"
   },
-  "adapter_shared": "craft",
+  "integration_shared": "craft",
   "add_copies": [
     {
       "from": "snippets",

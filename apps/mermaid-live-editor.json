@@ -8,18 +8,19 @@
   "icon": "static/favicon.svg",
   "manifest": {
     "name": "Mermaid live editor",
-    "brief": "Mermaid Live Editor writes diagrams as text: flowcharts, sequence, class, state, entity relationship, Gantt and pie charts in Mermaid's language, with the code on the left and the drawn diagram on the right. It opens and saves .mmd and .mermaid files in the Space, and everyone with the file open edits the same text live.\n\nRead the source with read_diagram first. For a small change, such as adding a step or renaming a node, use replace_text on one exact piece of the source, so others' edits at the same time are kept. To rewrite the diagram, or change its kind (flowchart TD to sequenceDiagram), use write_diagram with the whole new source. undo_my_change takes back your own last change. Read it again to check.",
+    "brief": "Mermaid Live Editor writes diagrams as text: flowcharts, sequence, class, state, entity relationship, Gantt and pie charts in Mermaid's language, with the code on the left and the drawn diagram on the right. It opens and saves .mmd and .mermaid files in the Space, and everyone with the file open edits the same text live.\n\nRead the source with text_read first. For a small change, such as adding a step or renaming a node, use text_replace on one exact piece of the source, so others' edits at the same time are kept. To rewrite the diagram, or change its kind (flowchart TD to sequenceDiagram), use text_write with the whole new source. text_undo takes back your own last change. Read it again to check.",
     "logo": "favicon.svg",
     "entry": "index.html",
+    "category": "text",
     "opens": [".mmd", ".mermaid"],
     "own_origin": true,
     "inline_scripts": true,
     "shim": false,
     "network": [],
     "permissions": ["files", "rooms"],
-    "mcp": "adapter",
-    "adapter": "misty/adapter.js",
-    "collab": "adapter"
+    "mcp": "integration",
+    "integration": "misty/integration.js",
+    "collab": "integration"
   },
   "strip_top": false
 }

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Excalidraw } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction, Excalidraw, reconcileElements, restoreElements } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { Misty, Room } from "@misty/sdk";
-import { BoardSync } from "./board_sync";
+import { bindExcalidraw, type ExcalidrawBinding } from "@misty/sdk/canvas";
 import { boardFileId, boardJSON, loadBoard } from "./board_file";
 import { serveBoardTools } from "./board_tools";
 
@@ -37,7 +37,7 @@ export function Board({ misty }: { misty?: Misty }) {
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
   const fileId = useFileId(misty);
   const theme = useThemeMode(misty);
-  const sync = useRef<BoardSync | null>(null);
+  const sync = useRef<ExcalidrawBinding | null>(null);
   const live = useRef<Room | null>(null);
 
   useEffect(() => {
@@ -48,7 +48,7 @@ export function Board({ misty }: { misty?: Misty }) {
   useEffect(() => {
     if (!misty || !api) return;
     let alive = true;
-    let board: BoardSync | undefined;
+    let board: ExcalidrawBinding | undefined;
     let room: Room | undefined;
     let framed = false;
     const frame = () => {
@@ -66,7 +66,11 @@ export function Board({ misty }: { misty?: Misty }) {
       }
       room = opened;
       room.onLost((error) => console.warn("The board's live room closed:", error));
-      board = new BoardSync(room, api, frame);
+      board = bindExcalidraw(
+        room,
+        { api, excalidraw: { CaptureUpdateAction, reconcileElements, restoreElements } },
+        { onRemote: frame },
+      );
       frame();
       sync.current = board;
       live.current = room;
@@ -75,7 +79,7 @@ export function Board({ misty }: { misty?: Misty }) {
       alive = false;
       sync.current = null;
       live.current = null;
-      board?.dispose();
+      board?.destroy();
       room?.destroy();
     };
   }, [misty, api, fileId]);
