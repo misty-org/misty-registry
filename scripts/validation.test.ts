@@ -279,7 +279,7 @@ test("a plugin says what it brings, at least one thing", () => {
 });
 
 test("every engine, tool, ignore template and MCP server in the registry is fit to ship", () => {
-  for (const id of ["agy", "claude", "codex", "grok"]) assert.deepEqual(engineProblems(read(`../engines/${id}.json`)), [], id);
+  for (const id of ["agy", "claude", "codex", "gemini", "grok"]) assert.deepEqual(engineProblems(read(`../engines/${id}.json`)), [], id);
   assert.notDeepEqual(engineProblems({ id: "x", name: "X", install: { route: "npm", npm: "Bad Name" } }), []);
   assert.notDeepEqual(engineProblems({ id: "x", name: "X", maker: " ", install: { route: "none" } }), []);
   assert.notDeepEqual(engineProblems({ id: "x", name: "X", source: "http://x", install: { route: "none" } }), []);
