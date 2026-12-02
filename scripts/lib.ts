@@ -16,7 +16,7 @@ export const LICENSES = new Set([
 ]);
 export const BUILT_LICENSES = new Set(["MIT", "Apache-2.0", "MIT OR Apache-2.0"]);
 export const CATEGORIES = new Set(["tools", "text", "canvas", "scene", "image", "timeline", "pages", "table", "notebook", "records", "map"]);
-export const PERMISSIONS = new Set(["files", "chat.post", "rooms", "members"]);
+export const PERMISSIONS = new Set(["files", "chat.post", "rooms", "members", "agents", "local"]);
 /** The most a maker's release may be, as Misty's installer allows. */
 export const MAX_ZIP_BYTES = 256 * 1024 * 1024;
 
@@ -175,6 +175,18 @@ export function entryProblems(app, { local = false } = {}) {
       "manifest mcp must be frame, integration or mcp-apps",
     );
     need(CATEGORIES.has(manifest.category), `manifest category must be one of ${[...CATEGORIES].join(", ")}`);
+    // A server the person runs themselves on this computer: asked for as `local`, named, on one port Misty opens to
+    // the app once they allow it. Misty never starts it.
+    const server = manifest.local_server;
+    const asksLocal = Array.isArray(manifest.permissions) && manifest.permissions.includes("local");
+    need(
+      server === undefined
+        ? !asksLocal
+        : asksLocal && plain(server) && Object.keys(server).every((key) => key === "name" || key === "port") &&
+            typeof server.name === "string" && server.name.trim() !== "" && server.name.length <= 64 &&
+            Number.isInteger(server.port) && server.port >= 1024 && server.port <= 65535,
+      "local_server names the server and its port (1024 or above), and comes with the local permission",
+    );
     problems.push(...briefProblems(manifest, app?.id));
   }
   need(app?.server_program === undefined && app?.manifest?.server === undefined, "Misty runs no app's own server");

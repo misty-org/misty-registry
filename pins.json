@@ -2652,6 +2652,48 @@
       "strip_top": false
     },
     {
+      "id": "moku",
+      "name": "Moku",
+      "description": "Manga, light novel and anime reader for your own Tsunagu server",
+      "maker": "Moku Project",
+      "upstream": "moku-project/Moku",
+      "license": "Apache-2.0",
+      "version": "0.15.1",
+      "tag": "0.15.1",
+      "commit": "2a75fbd6b80d0387c18793be34fbb6faccf631c5",
+      "built": true,
+      "url": "https://registry.mistysys.com/apps/moku-web-0.15.1-6c05b91bfb1c.zip",
+      "sha256": "6f67cd8c983d40ad560c14acb9baa38e7772cc7c5e011a94522caf96edb96e10",
+      "size": 4637418,
+      "logo": "https://raw.githubusercontent.com/moku-project/Moku/2a75fbd6b80d0387c18793be34fbb6faccf631c5/static/moku_logo.png",
+      "permissions": [
+        "local"
+      ],
+      "manifest": {
+        "name": "Moku",
+        "brief": "Moku reads manga, light novels and anime from Tsunagu, a server the person runs on this computer (port 6007). Its pages are in the sidebar on the left: Home, Library, Browse, Downloads, Recent and Extensions, with Settings at its foot. A title's page lists its chapters, and a chapter opens in the reader. It doesn't open or save Space files.\n\nStart with moku_status: until it says ready, Moku can't reach Tsunagu, and the person starts it on this computer. library_list gives the library's titles with their title_id and unread count. To find something new, sources_list gives each installed source's source_id, then search a source with words; each result has its source_id and external_id. title_details gives a title's details and chapters, each with its chapter_id and whether it was read. open shows a page, a title or a chapter in the reader for the person. library_add and library_remove change the library, and mark_read marks chapters read or unread.",
+        "logo": "moku_logo.png",
+        "entry": "index.html",
+        "category": "tools",
+        "opens": [],
+        "own_origin": true,
+        "inline_scripts": true,
+        "shim": false,
+        "network": [],
+        "local_server": {
+          "name": "Tsunagu",
+          "port": 6007
+        },
+        "permissions": [
+          "local"
+        ],
+        "mcp": "integration",
+        "integration": "misty/integration.js"
+      },
+      "add_copies": [],
+      "strip_top": false
+    },
+    {
       "id": "pdfcraft",
       "name": "PdfCraft",
       "description": "Open-source PDF workbench",

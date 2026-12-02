@@ -1,0 +1,326 @@
+diff --git a/src/lib/components/browse/Search.svelte b/src/lib/components/browse/Search.svelte
+index 5f032dc..707eceb 100644
+--- a/src/lib/components/browse/Search.svelte
++++ b/src/lib/components/browse/Search.svelte
+@@ -1,7 +1,7 @@
+ <script lang="ts">
+   import { onDestroy, untrack } from "svelte";
+   import { page }               from "$app/stores";
+-  import { goto }               from "$app/navigation";
++  import { goto }               from "$lib/misty/nav";
+   import { tsunagu }            from "$lib/server-adapters/tsunagu";
+   import { settingsState }      from "$lib/state/settings.svelte";
+   import { setPreviewManga }    from "$lib/state/series.svelte";
+diff --git a/src/lib/components/chrome/Sidebar.svelte b/src/lib/components/chrome/Sidebar.svelte
+index 733d79d..4c7cb6a 100644
+--- a/src/lib/components/chrome/Sidebar.svelte
++++ b/src/lib/components/chrome/Sidebar.svelte
+@@ -1,5 +1,5 @@
+ <script lang="ts">
+-  import { goto }   from '$app/navigation'
++  import { goto }   from '$lib/misty/nav'
+   import { page }   from '$app/stores'
+   import { app }    from '$lib/state/app.svelte'
+   import { settingsState, updateSettings } from '$lib/state/settings.svelte'
+diff --git a/src/lib/components/home/HeroStage.svelte b/src/lib/components/home/HeroStage.svelte
+index e1e8769..3340f23 100644
+--- a/src/lib/components/home/HeroStage.svelte
++++ b/src/lib/components/home/HeroStage.svelte
+@@ -1,6 +1,6 @@
+ <script lang="ts">
+   import { Play, ArrowRight, ArrowLeft, BookOpen, Clock, ListBullets, PushPin, X as XIcon } from 'phosphor-svelte'
+-  import { goto } from '$app/navigation'
++  import { goto } from '$lib/misty/nav'
+   import { t, currentLocale } from '$lib/i18n/index.svelte'
+   import { timeAgo } from '$lib/core/util'
+   import Thumbnail from '$lib/components/shared/manga/Thumbnail.svelte'
+diff --git a/src/lib/components/home/Home.svelte b/src/lib/components/home/Home.svelte
+index ba4bb5d..8f2777c 100644
+--- a/src/lib/components/home/Home.svelte
++++ b/src/lib/components/home/Home.svelte
+@@ -1,6 +1,6 @@
+ <script lang="ts">
+   import { onMount, untrack } from 'svelte'
+-  import { goto } from '$app/navigation'
++  import { goto } from '$lib/misty/nav'
+   import { libraryState, loadLibrary } from '$lib/state/library.svelte'
+   import { homeState, setHeroSlot } from '$lib/state/home.svelte'
+   import { seriesState, resolveMediaId, seriesHref, seriesKey } from '$lib/state/series.svelte'
+diff --git a/src/lib/components/library/Library.svelte b/src/lib/components/library/Library.svelte
+index 595cd2f..f9cd533 100644
+--- a/src/lib/components/library/Library.svelte
++++ b/src/lib/components/library/Library.svelte
+@@ -6,7 +6,7 @@
+   import { addToast }           from '$lib/state/notifications.svelte'
+   import { updateSettings, settingsState } from '$lib/state/settings.svelte'
+   import { readerState } from '$lib/state/mangaReader.svelte'
+-  import { goto }               from '$app/navigation'
++  import { goto }               from '$lib/misty/nav'
+   import { seriesHref, seriesState } from '$lib/state/series.svelte'
+   import LibraryToolbar  from '$lib/components/library/LibraryToolbar.svelte'
+   import LibraryGrid     from '$lib/components/library/LibraryGrid.svelte'
+diff --git a/src/lib/components/media/novel/NovelReader.svelte b/src/lib/components/media/novel/NovelReader.svelte
+index c42b38e..0755972 100644
+--- a/src/lib/components/media/novel/NovelReader.svelte
++++ b/src/lib/components/media/novel/NovelReader.svelte
+@@ -1,6 +1,6 @@
+ <script lang="ts">
+   import { onMount, onDestroy, tick, untrack } from "svelte";
+-  import { goto } from "$app/navigation";
++  import { goto } from "$lib/misty/nav";
+   import { TextT, BookmarkSimple } from "phosphor-svelte";
+   import { seriesState, setPreviewManga, seriesKey, seriesAliases } from "$lib/state/series.svelte";
+   import { settingsState, updateSettings } from "$lib/state/settings.svelte";
+diff --git a/src/lib/components/media/shared/useChapterNav.ts b/src/lib/components/media/shared/useChapterNav.ts
+index e732f8f..d9a7b90 100644
+--- a/src/lib/components/media/shared/useChapterNav.ts
++++ b/src/lib/components/media/shared/useChapterNav.ts
+@@ -1,4 +1,4 @@
+-import { goto } from "$app/navigation";
++import { goto } from "$lib/misty/nav";
+ import { seriesState } from "$lib/state/series.svelte";
+ import type { Chapter } from "$lib/types";
+ 
+diff --git a/src/lib/components/onboarding/TourOverlay.svelte b/src/lib/components/onboarding/TourOverlay.svelte
+index ac5a550..99506da 100644
+--- a/src/lib/components/onboarding/TourOverlay.svelte
++++ b/src/lib/components/onboarding/TourOverlay.svelte
+@@ -1,7 +1,7 @@
+ <script lang="ts">
+   import { tick } from 'svelte'
+   import { fade } from 'svelte/transition'
+-  import { goto } from '$app/navigation'
++  import { goto } from '$lib/misty/nav'
+   import { settingsState } from '$lib/state/settings.svelte'
+   import { app } from '$lib/state/app.svelte'
+   import { tourState, TOUR_STEPS, nextTourStep, endTour } from '$lib/state/onboarding.svelte'
+diff --git a/src/lib/components/recent/Recent.svelte b/src/lib/components/recent/Recent.svelte
+index 7ae6fb9..577bc67 100644
+--- a/src/lib/components/recent/Recent.svelte
++++ b/src/lib/components/recent/Recent.svelte
+@@ -1,6 +1,6 @@
+ <script lang="ts">
+   import { onMount, onDestroy } from 'svelte'
+-  import { goto }               from '$app/navigation'
++  import { goto }               from '$lib/misty/nav'
+   import { tsunagu }            from '$lib/server-adapters/tsunagu'
+   import { cache, CACHE_KEYS, CACHE_GROUPS } from '$lib/core/cache/queryCache'
+   import { clearHistory }             from '$lib/state/home.svelte'
+diff --git a/src/lib/components/series/SeriesDetail.svelte b/src/lib/components/series/SeriesDetail.svelte
+index d42a4ad..3fb4767 100644
+--- a/src/lib/components/series/SeriesDetail.svelte
++++ b/src/lib/components/series/SeriesDetail.svelte
+@@ -1,7 +1,7 @@
+ <script lang="ts">
+   import { untrack }      from 'svelte'
+   import { t } from '$lib/i18n/index.svelte'
+-  import { goto }         from '$app/navigation'
++  import { goto }         from '$lib/misty/nav'
+   import SeriesHeader     from '$lib/components/series/SeriesHeader.svelte'
+   import SeriesActions    from '$lib/components/series/SeriesActions.svelte'
+   import ChapterList      from '$lib/components/series/ChapterList.svelte'
+diff --git a/src/lib/components/series/SeriesHeader.svelte b/src/lib/components/series/SeriesHeader.svelte
+index 75e3247..d0aeea1 100644
+--- a/src/lib/components/series/SeriesHeader.svelte
++++ b/src/lib/components/series/SeriesHeader.svelte
+@@ -4,7 +4,7 @@
+     ArrowsClockwise, LinkSimpleHorizontalBreak,
+     Gear, Trash, Image, Broadcast, Database,
+   } from 'phosphor-svelte'
+-  import { goto }          from '$app/navigation'
++  import { goto }          from '$lib/misty/nav'
+   import { page }          from '$app/stores'
+   import { get }           from 'svelte/store'
+   import Thumbnail         from '$lib/components/shared/manga/Thumbnail.svelte'
+diff --git a/src/lib/components/shared/manga/MediaPreview.svelte b/src/lib/components/shared/manga/MediaPreview.svelte
+index 2576f7e..75c9eb0 100644
+--- a/src/lib/components/shared/manga/MediaPreview.svelte
++++ b/src/lib/components/shared/manga/MediaPreview.svelte
+@@ -9,7 +9,7 @@
+   import CoverPickerPanel from "$lib/components/series/panels/CoverPickerPanel.svelte";
+   import SeriesLinkPanel  from "$lib/components/shared/manga/SeriesLinkPanel.svelte";
+   import { tsunagu }      from "$lib/server-adapters/tsunagu";
+-  import { goto }         from "$app/navigation";
++  import { goto }         from "$lib/misty/nav";
+   import { cache, CACHE_KEYS } from "$lib/core/cache/queryCache";
+   import { resolvedCover }     from "$lib/core/cover/coverResolver";
+   import { autoLinkLibrary }   from "$lib/core/cover/autoLink";
+diff --git a/src/lib/misty/agent.ts b/src/lib/misty/agent.ts
+new file mode 100644
+index 0000000..7bbe939
+--- /dev/null
++++ b/src/lib/misty/agent.ts
+@@ -0,0 +1,24 @@
++import { get } from 'svelte/store'
++import { page } from '$app/stores'
++import { tsunagu } from '$lib/server-adapters/tsunagu'
++import { appState } from '$lib/state/app.svelte'
++import { loadLibrary } from '$lib/state/library.svelte'
++import { seriesHref } from '$lib/state/series.svelte'
++import { goto } from './nav'
++
++// What Misty's integration (registry: builds/moku/integration.js) drives Moku through.
++if (typeof window !== 'undefined') {
++	;(window as unknown as { mistyMoku?: unknown }).mistyMoku = {
++		tsunagu,
++		goto,
++		seriesHref,
++		reloadLibrary: () => loadLibrary(true),
++		status: () => appState.status,
++		serverUrl: () => appState.serverUrl,
++		route: () => {
++			const url = get(page).url
++			return `${url.pathname}${url.search}`
++		},
++	}
++	window.dispatchEvent(new Event('misty-moku'))
++}
+diff --git a/src/lib/misty/nav.ts b/src/lib/misty/nav.ts
+new file mode 100644
+index 0000000..37646b6
+--- /dev/null
++++ b/src/lib/misty/nav.ts
+@@ -0,0 +1,21 @@
++import { goto as kitGoto } from '$app/navigation'
++
++type Options = Parameters<typeof kitGoto>[1]
++
++// Misty serves Moku from a versioned folder of its own, so every route lives in the hash (`#/library`).
++export function goto(to: string | URL | number, options?: Options): Promise<void> {
++	if (typeof to === 'number') {
++		history.go(to)
++		return Promise.resolve()
++	}
++	const text = String(to)
++	if (text.startsWith('#')) return kitGoto(text, options)
++	let url: URL
++	try {
++		url = new URL(text, location.origin)
++	} catch {
++		return kitGoto(text, options)
++	}
++	if (url.origin !== location.origin) return kitGoto(text, options)
++	return kitGoto(`#${url.pathname}${url.search}`, options)
++}
+diff --git a/src/lib/state/mangaReader.svelte.ts b/src/lib/state/mangaReader.svelte.ts
+index bd87260..5f530be 100644
+--- a/src/lib/state/mangaReader.svelte.ts
++++ b/src/lib/state/mangaReader.svelte.ts
+@@ -4,7 +4,7 @@ import { settingsState, updateSettings }                 from "$lib/state/settin
+ import { seriesState } from "$lib/state/series.svelte";
+ import { chromeState } from "$lib/state/chrome.svelte";
+ import { DEFAULT_MANGA_PREFS } from "$lib/types/settings";
+-import { goto }                                          from "$app/navigation";
++import { goto }                                          from "$lib/misty/nav";
+ 
+ export const PAGE_STYLES   = ["single", "double", "auto", "longstrip"] as const;
+ export type  PageStyle     = typeof PAGE_STYLES[number];
+diff --git a/src/lib/state/onboarding.svelte.ts b/src/lib/state/onboarding.svelte.ts
+index dfbd2d4..383400b 100644
+--- a/src/lib/state/onboarding.svelte.ts
++++ b/src/lib/state/onboarding.svelte.ts
+@@ -114,7 +114,7 @@ export function endTour() {
+ async function finishTourSteps() {
+   tourState.active = false
+   app.setSettingsOpen(false)
+-  const { goto } = await import('$app/navigation')
++  const { goto } = await import('$lib/misty/nav')
+   await goto('/')
+   tourState.finished = true
+ }
+diff --git a/src/lib/state/series.svelte.ts b/src/lib/state/series.svelte.ts
+index bfccc59..47e2550 100644
+--- a/src/lib/state/series.svelte.ts
++++ b/src/lib/state/series.svelte.ts
+@@ -8,7 +8,7 @@ import type { LibraryEntry, Chapter as TsunaguChapter, MangaInfo, ReadingProgres
+ import { buildChapterList }                           from '$lib/components/series/lib/chapterList'
+ import { clearPageCache }                             from '$lib/core/cache/pageCache'
+ import { sourceErrorInfo }                            from '$lib/core/sourceErrors'
+-import { goto }                                       from '$app/navigation'
++import { goto }                                       from '$lib/misty/nav'
+ import { t }                                          from '$lib/i18n/index.svelte'
+ 
+ export type { BookmarkEntry } from '$lib/types/history'
+diff --git a/src/routes/+layout.svelte b/src/routes/+layout.svelte
+index 45be827..02ebd52 100644
+--- a/src/routes/+layout.svelte
++++ b/src/routes/+layout.svelte
+@@ -27,6 +27,7 @@
+ 	import MediaPreview from '$lib/components/shared/manga/MediaPreview.svelte'
+ 	import { loadSettings } from '$lib/core/persistence/persist'
+ 	import '../app.css'
++	import '$lib/misty/agent'
+ 
+ 	let { children } = $props()
+ 
+diff --git a/src/routes/+layout.ts b/src/routes/+layout.ts
+deleted file mode 100644
+index 56fb2a8..0000000
+--- a/src/routes/+layout.ts
++++ /dev/null
+@@ -1,2 +0,0 @@
+-export const ssr       = false
+-export const prerender = false
+\ No newline at end of file
+diff --git a/src/routes/+page.svelte b/src/routes/+page.svelte
+index a3b4797..fe00462 100644
+--- a/src/routes/+page.svelte
++++ b/src/routes/+page.svelte
+@@ -3,7 +3,7 @@
+ </script>
+ 
+ <script lang="ts">
+-  import { goto } from '$app/navigation'
++  import { goto } from '$lib/misty/nav'
+   import Home from '$lib/components/home/Home.svelte'
+   import { settingsState } from '$lib/state/settings.svelte'
+ 
+diff --git a/src/routes/browse/+page.svelte b/src/routes/browse/+page.svelte
+index f38584b..bc2915a 100644
+--- a/src/routes/browse/+page.svelte
++++ b/src/routes/browse/+page.svelte
+@@ -1,6 +1,6 @@
+ <script lang="ts">
+   import { page }         from '$app/stores'
+-  import { goto }         from '$app/navigation'
++  import { goto }         from '$lib/misty/nav'
+   import Search           from '$lib/components/browse/Search.svelte'
+   import GenreDrillPage   from '$lib/components/browse/GenreDrillPage.svelte'
+ 
+diff --git a/src/routes/media/[mediaId]/[chapterId]/+page.svelte b/src/routes/media/[mediaId]/[chapterId]/+page.svelte
+index 8500502..27248fc 100644
+--- a/src/routes/media/[mediaId]/[chapterId]/+page.svelte
++++ b/src/routes/media/[mediaId]/[chapterId]/+page.svelte
+@@ -1,6 +1,6 @@
+ <script lang="ts">
+   import { page }        from "$app/stores";
+-  import { goto }        from "$app/navigation";
++  import { goto }        from "$lib/misty/nav";
+   import { readerState } from "$lib/state/mangaReader.svelte";
+   import { seriesState, resolveMediaId }  from "$lib/state/series.svelte";
+   import { tsunagu }      from "$lib/server-adapters/tsunagu";
+diff --git a/src/routes/settings/+page.svelte b/src/routes/settings/+page.svelte
+index 4357d4d..96c24c6 100644
+--- a/src/routes/settings/+page.svelte
++++ b/src/routes/settings/+page.svelte
+@@ -1,5 +1,5 @@
+ <script lang="ts">
+-  import { goto } from '$app/navigation'
++  import { goto } from '$lib/misty/nav'
+   import { app } from '$lib/state/app.svelte'
+   import { onMount } from 'svelte'
+ 
+diff --git a/svelte.config.js b/svelte.config.js
+index f0d4651..99804b7 100644
+--- a/svelte.config.js
++++ b/svelte.config.js
+@@ -16,6 +16,9 @@ const config = {
+     paths: {
+       relative: true,
+     },
++    router: {
++      type: 'hash',
++    },
+     files: {
+       assets: 'static',
+     },

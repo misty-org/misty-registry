@@ -66,6 +66,19 @@ test("an app's pinned checksum and size are what its mirror is named and checked
   assert.deepEqual(entryProblems({ ...app, icon_render: "plate-dark", banner: "https://raw.githubusercontent.com/storytold/photocraft/v1/b.jpg" }), []);
 });
 
+test("a server on this computer is asked for as local and named with its port", () => {
+  const local = (manifest) => ({ ...app, permissions: manifest.permissions, manifest: { ...app.manifest, ...manifest } });
+  const server = { name: "Tsunagu", port: 6007 };
+  assert.deepEqual(entryProblems(local({ permissions: ["local"], local_server: server })), []);
+  for (const bad of [
+    local({ permissions: ["local"] }),
+    local({ permissions: [], local_server: server }),
+    local({ permissions: ["local"], local_server: { ...server, port: 80 } }),
+    local({ permissions: ["local"], local_server: { ...server, host: "10.0.0.1" } }),
+    local({ permissions: ["local"], local_server: { name: "", port: 6007 } }),
+  ]) assert.notDeepEqual(entryProblems(bad), [], JSON.stringify(bad.manifest).slice(0, 120));
+});
+
 test("a built app names its commit and is served from the registry's own builds", () => {
   const built = {
     ...app, built: true, commit: "c".repeat(40), source: undefined,

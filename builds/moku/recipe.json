@@ -1,0 +1,9 @@
+{
+  "id": "moku",
+  "name": "Moku",
+  "upstream": "moku-project/Moku",
+  "ref": "v0.15.1",
+  "commit": "2a75fbd6b80d0387c18793be34fbb6faccf631c5",
+  "version": "0.15.1",
+  "license": "Apache-2.0"
+}
