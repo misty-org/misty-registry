@@ -4,8 +4,8 @@
   "upstream": "kannachi323/boredgamz",
   "ref": "main",
   "commit": "a2ddcb996fe2c4aa7e47424ebb29abfbeac3c503",
-  "sdk": "0c87eeaeab737d272d5c6cb9e8b3992e02791488",
-  "ui": "6a877d9a6074e44c52dc3fc364d541ef4244e58b",
+  "sdk": "3a2d53b14d12ea38bb0b9a327e128030548d9fe2",
+  "ui": "2011c8413d90b64067097cd4de32dd4eaddbecfe",
   "version": "1.0.0",
   "license": "MIT",
   "paths": [

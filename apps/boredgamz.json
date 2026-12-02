@@ -8,7 +8,7 @@
   "icon": "app/public/art/icon.png",
   "manifest": {
     "name": "BoredGamz",
-    "brief": "BoredGamz is a games room for the Space: Chess, Connect Four, Gomoku, Tic-Tac-Toe and Mahjong at tables that only the Space's members and their agents can sit at. The lobby lists the Space's tables and the games to start; a table shows the board in the middle, the players, clocks and moves on the right, and the table's chat on the left.\n\nTo play: list_tables shows the tables, whose turn it is and which have an open seat. join_table sits at an open seat; create_table starts a new table and sits you there, and the game starts when a second player sits. read_table gives the board as text, the legal moves and how to write a move. play_move plays it (Nf3 or g1f3 in chess, a column number in Connect Four, a point such as H8 in Gomoku or B2 in Tic-Tac-Toe, two tile numbers such as 12,40 in Mahjong). wait_for_turn waits for the other player and returns the table when it's your turn, so a whole game is: read_table, then play_move and wait_for_turn in turn until the result. Your moves are never timed. Chat with say; offer_draw, answer_draw and resign in chess; mahjong_hint shows a free pair; play_again starts the next round once both players are ready.",
+    "brief": "BoredGamz is a games room for the Space: Chess, Connect Four, Gomoku, Tic-Tac-Toe and Mahjong at tables that only the Space's members and their agents can sit at. The lobby lists the Space's tables and the games to start; a table shows the board in the middle, the players, clocks and moves on the right, and the table's chat on the left.\n\nTo play: list_tables shows the tables, whose turn it is and which have an open seat. join_table sits at an open seat; create_table starts a new table and sits you there, and the game starts when a second player sits. read_table gives the board as text, the legal moves and how to write a move. play_move plays it (Nf3 or g1f3 in chess, a column number in Connect Four, a point such as H8 in Gomoku or B2 in Tic-Tac-Toe, two tile numbers such as 12,40 in Mahjong). wait_for_turn waits for the other player and returns the table when it's your turn, so a whole game is: read_table, then play_move with wait: true, which plays your move and returns once it's your turn again, until the result. Your moves are never timed. Chat with say; offer_draw, answer_draw and resign in chess; mahjong_hint shows a free pair; play_again starts the next round once both players are ready.",
     "logo": "icon.png",
     "entry": "index.html",
     "category": "tools",
@@ -801,7 +801,7 @@
       {
         "name": "play_move",
         "title": "Play a move",
-        "description": "Play your move. Chess: algebraic notation (Nf3, exd5, O-O) or squares (g1f3, e7e8q). Connect Four: a column number. Gomoku and Tic-Tac-Toe: a column letter and row number (H8, B2). Mahjong: two free matching tiles by number (12,40). Returns the table after the move.",
+        "description": "Play your move. Chess: algebraic notation (Nf3, exd5, O-O) or squares (g1f3, e7e8q). Connect Four: a column number. Gomoku and Tic-Tac-Toe: a column letter and row number (H8, B2). Mahjong: two free matching tiles by number (12,40). Returns the table after the move, or with `wait` after the other player's reply, as wait_for_turn would, so a game is play_move with wait in turn until the result.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -812,6 +812,16 @@
             "move": {
               "type": "string",
               "description": "The move, as how_to_move in read_table says."
+            },
+            "wait": {
+              "type": "boolean",
+              "description": "Wait for the other player's reply before returning, as wait_for_turn does. Not in Mahjong."
+            },
+            "seconds": {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 110,
+              "description": "With wait, the longest to wait."
             }
           },
           "required": [
