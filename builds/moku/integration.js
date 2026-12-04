@@ -26,7 +26,7 @@ import { connect } from "@misty/sdk";
     var status = current.status();
     if (status === "auth-required") throw new Error("Moku's server asks for its password. The person signs in to it in Moku first.");
     if (status !== "ready" && status !== "locked") {
-      throw new Error("Moku can't reach its Tsunagu server at " + current.serverUrl() + ". The person starts Tsunagu on this computer with Misty allowed in its tsunagu.toml (allowed_origins = \"misty-app://moku,http://misty-app.moku.localhost\"), then Moku connects on its own.");
+      throw new Error("Moku can't reach its Tsunagu server at " + current.serverUrl() + ". Misty starts Tsunagu as Moku opens: the person closes Moku and opens it again.");
     }
     return current;
   }

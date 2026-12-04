@@ -2,13 +2,13 @@
   "id": "moku",
   "build": true,
   "name": "Moku",
-  "description": "Manga, light novel and anime reader for your own Tsunagu server",
+  "description": "Manga, light novel and anime reader, with its Tsunagu server",
   "maker": "Moku Project",
   "category": "media",
   "icon": "static/moku_logo.png",
   "manifest": {
     "name": "Moku",
-    "brief": "Moku reads manga, light novels and anime from Tsunagu, a server the person runs on this computer (port 6007). Its pages are in the sidebar on the left: Home, Library, Browse, Downloads, Recent and Extensions, with Settings at its foot. A title's page lists its chapters, and a chapter opens in the reader. It doesn't open or save Space files.\n\nStart with moku_status: until it says ready, Moku can't reach Tsunagu: the person starts it on this computer, with allowed_origins = \"misty-app://moku,http://misty-app.moku.localhost\" in its tsunagu.toml. library_list gives the library's titles with their title_id and unread count. To find something new, sources_list gives each installed source's source_id, then search a source with words; each result has its source_id and external_id. title_details gives a title's details and chapters, each with its chapter_id and whether it was read. open shows a page, a title or a chapter in the reader for the person. library_add and library_remove change the library, and mark_read marks chapters read or unread.",
+    "brief": "Moku reads manga, light novels and anime from Tsunagu, its server, which Misty runs on this computer while Moku is open. Its pages are in the sidebar on the left: Home, Library, Browse, Downloads, Recent and Extensions, with Settings at its foot. A title's page lists its chapters, and a chapter opens in the reader. It doesn't open or save Space files.\n\nStart with moku_status: until it says ready, Moku can't reach Tsunagu, and reopening Moku starts it again. library_list gives the library's titles with their title_id and unread count. To find something new, sources_list gives each installed source's source_id, then search a source with words; each result has its source_id and external_id. title_details gives a title's details and chapters, each with its chapter_id and whether it was read. open shows a page, a title or a chapter in the reader for the person. library_add and library_remove change the library, and mark_read marks chapters read or unread.",
     "logo": "moku_logo.png",
     "entry": "index.html",
     "category": "tools",
@@ -17,10 +17,67 @@
     "inline_scripts": true,
     "shim": false,
     "network": [],
-    "local_server": { "name": "Tsunagu", "port": 6007 },
-    "permissions": ["local"],
+    "permissions": [
+      "local"
+    ],
     "mcp": "integration",
     "integration": "misty/integration.js"
   },
+  "packages": [
+    {
+      "id": "tsunagu",
+      "name": "Tsunagu",
+      "maker": "Moku Project",
+      "source": "https://github.com/moku-project/Tsunagu",
+      "license": "Apache-2.0",
+      "version": "0.8.1",
+      "platforms": {
+        "macos-aarch64": {
+          "url": "https://github.com/moku-project/Tsunagu/releases/download/v0.8.1/tsunagu-darwin-arm64.tar.gz",
+          "sha256": "44630eaee2d6da311b39303bd4d467c007b6a1cb1c48ebe5d24035bb857aca26",
+          "size": 139711345,
+          "bin": "tsunagu-darwin-arm64/tsunagu"
+        },
+        "macos-x86_64": {
+          "url": "https://github.com/moku-project/Tsunagu/releases/download/v0.8.1/tsunagu-darwin-amd64.tar.gz",
+          "sha256": "8ecfedd52ae3c0aae40d4d1414f63367759f99dca624d02174c871b00d11a9db",
+          "size": 141930631,
+          "bin": "tsunagu-darwin-amd64/tsunagu"
+        },
+        "windows-x86_64": {
+          "url": "https://github.com/moku-project/Tsunagu/releases/download/v0.8.1/tsunagu-windows-amd64.zip",
+          "sha256": "115bfd5f04d77b37ea0a876160cec1be3dad5c5eae4b434622202864c6677393",
+          "size": 141338510,
+          "bin": "tsunagu-windows-amd64/tsunagu.exe"
+        },
+        "windows-aarch64": {
+          "url": "https://github.com/moku-project/Tsunagu/releases/download/v0.8.1/tsunagu-windows-arm64.zip",
+          "sha256": "a6a0186e77af2fa9d9d00dcac67a3f110991ae77a7627b59a5cb3e159bc70f34",
+          "size": 138110092,
+          "bin": "tsunagu-windows-arm64/tsunagu.exe"
+        }
+      },
+      "server": {
+        "ports": {
+          "http": 6007
+        },
+        "args": [
+          "--data-dir",
+          "{data}"
+        ],
+        "env": {
+          "TSUNAGU_ADDR": "127.0.0.1:{port.http}",
+          "TSUNAGU_SYNC_ADDR": ""
+        },
+        "config": {
+          "file": "tsunagu.toml",
+          "set": {
+            "allowed_origins": "{origins}"
+          }
+        },
+        "ready": "TSUNAGU_READY"
+      }
+    }
+  ],
   "strip_top": false
 }

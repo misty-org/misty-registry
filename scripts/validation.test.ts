@@ -66,17 +66,38 @@ test("an app's pinned checksum and size are what its mirror is named and checked
   assert.deepEqual(entryProblems({ ...app, icon_render: "plate-dark", banner: "https://raw.githubusercontent.com/storytold/photocraft/v1/b.jpg" }), []);
 });
 
-test("a server on this computer is asked for as local and named with its port", () => {
-  const local = (manifest) => ({ ...app, permissions: manifest.permissions, manifest: { ...app.manifest, ...manifest } });
-  const server = { name: "Tsunagu", port: 6007 };
-  assert.deepEqual(entryProblems(local({ permissions: ["local"], local_server: server })), []);
+test("an app's server on this computer is one of its packages, and the app asks for local", () => {
+  const tsunagu = {
+    id: "tsunagu", name: "Tsunagu", maker: "Moku Project", source: "https://github.com/moku-project/Tsunagu",
+    license: "Apache-2.0", version: "0.8.1",
+    platforms: {
+      "macos-aarch64": {
+        url: "https://github.com/moku-project/Tsunagu/releases/download/v0.8.1/tsunagu-darwin-arm64.tar.gz",
+        sha256: "4".repeat(64), size: 1000, bin: "tsunagu-darwin-arm64/tsunagu",
+      },
+    },
+    server: {
+      ports: { http: 6007 },
+      args: ["--data-dir", "{data}"],
+      env: { TSUNAGU_ADDR: "127.0.0.1:{port.http}" },
+      config: { file: "tsunagu.toml", set: { allowed_origins: "{origins}" } },
+      ready: "TSUNAGU_READY",
+    },
+  };
+  const served = (permissions, packages) => ({
+    ...app, permissions, manifest: { ...app.manifest, permissions }, ...(packages ? { packages } : {}),
+  });
+  assert.deepEqual(entryProblems(served(["local"], [tsunagu])), []);
   for (const bad of [
-    local({ permissions: ["local"] }),
-    local({ permissions: [], local_server: server }),
-    local({ permissions: ["local"], local_server: { ...server, port: 80 } }),
-    local({ permissions: ["local"], local_server: { ...server, host: "10.0.0.1" } }),
-    local({ permissions: ["local"], local_server: { name: "", port: 6007 } }),
-  ]) assert.notDeepEqual(entryProblems(bad), [], JSON.stringify(bad.manifest).slice(0, 120));
+    served(["local"]),
+    served([], [tsunagu]),
+    { ...served(["local"], [tsunagu]), manifest: { ...app.manifest, permissions: ["local"], local_server: { name: "Tsunagu", port: 6007 } } },
+    served(["local"], [tsunagu, tsunagu]),
+    served(["local"], [{ ...tsunagu, server: { ...tsunagu.server, ports: { http: 80 } } }]),
+    served(["local"], [{ ...tsunagu, server: { ...tsunagu.server, env: { TSUNAGU_ADDR: "127.0.0.1:{port.sync}" } } }]),
+    served(["local"], [{ ...tsunagu, server: { ...tsunagu.server, ready: "" } }]),
+    served(["local"], [{ ...tsunagu, platforms: { "linux-x86_64": tsunagu.platforms["macos-aarch64"] } }]),
+  ]) assert.notDeepEqual(entryProblems(bad), [], JSON.stringify(bad.packages ?? bad.manifest).slice(0, 120));
 });
 
 test("a built app names its commit and is served from the registry's own builds", () => {

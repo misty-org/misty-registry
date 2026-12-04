@@ -1,19 +1,22 @@
 // What the registry lists, in one place: the kinds of thing, the categories they sort under, and how copies of the
 // same thing found in several repositories become one entry.
 
-/** What Explore sorts by, the same for every kind of listing and for apps, each of which names one (`category`). */
+/**
+ * What Explore sorts by, the same for every kind of listing and for apps, each of which names one (`category`). Each
+ * name is one word.
+ */
 export const CATEGORIES = [
   ["development", "Development"],
   ["design", "Design"],
   ["testing", "Testing"],
   ["security", "Security"],
-  ["devops", "DevOps and cloud"],
+  ["devops", "DevOps"],
   ["data", "Data"],
-  ["writing", "Writing and docs"],
+  ["writing", "Writing"],
   ["marketing", "Marketing"],
   ["business", "Business"],
   ["research", "Research"],
-  ["science", "Science and health"],
+  ["science", "Science"],
   ["media", "Media"],
   ["education", "Education"],
   ["games", "Games"],

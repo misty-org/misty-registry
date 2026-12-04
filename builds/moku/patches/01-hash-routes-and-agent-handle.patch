@@ -202,6 +202,18 @@ index 0000000..37646b6
 +	if (url.origin !== location.origin) return kitGoto(text, options)
 +	return kitGoto(`#${url.pathname}${url.search}`, options)
 +}
+diff --git a/src/lib/misty/server.ts b/src/lib/misty/server.ts
+new file mode 100644
+index 0000000..61fcff0
+--- /dev/null
++++ b/src/lib/misty/server.ts
+@@ -0,0 +1,6 @@
++export function mistyServerUrl(): string | null {
++	if (typeof window === 'undefined') return null
++	const servers = (window as unknown as { misty?: { servers?: Record<string, Record<string, string>> } }).misty?.servers
++	const url = servers?.tsunagu?.http
++	return typeof url === 'string' && url ? url : null
++}
 diff --git a/src/lib/state/mangaReader.svelte.ts b/src/lib/state/mangaReader.svelte.ts
 index bd87260..5f530be 100644
 --- a/src/lib/state/mangaReader.svelte.ts
@@ -241,6 +253,27 @@ index bfccc59..47e2550 100644
  import { t }                                          from '$lib/i18n/index.svelte'
  
  export type { BookmarkEntry } from '$lib/types/history'
+diff --git a/src/lib/state/settings.svelte.ts b/src/lib/state/settings.svelte.ts
+index c05623f..10fca55 100644
+--- a/src/lib/state/settings.svelte.ts
++++ b/src/lib/state/settings.svelte.ts
+@@ -1,6 +1,7 @@
+ import type { Settings }    from '$lib/types/settings'
+ import { DEFAULT_SETTINGS } from '$lib/types/settings'
+ import { saveSettings }     from '$lib/core/persistence/persist'
++import { mistyServerUrl } from '$lib/misty/server'
+ 
+ export const settingsState = $state({
+   settings: { ...DEFAULT_SETTINGS } as Settings,
+@@ -11,6 +12,8 @@ export async function loadSettingsIntoState(raw: unknown) {
+   if (raw && typeof raw === 'object') {
+     Object.assign(settingsState.settings, raw)
+   }
++  const misty = mistyServerUrl()
++  if (misty) settingsState.settings.serverUrl = misty
+   settingsState.loaded = true
+ }
+ 
 diff --git a/src/routes/+layout.svelte b/src/routes/+layout.svelte
 index 45be827..02ebd52 100644
 --- a/src/routes/+layout.svelte

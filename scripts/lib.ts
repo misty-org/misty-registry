@@ -175,21 +175,20 @@ export function entryProblems(app, { local = false } = {}) {
       "manifest mcp must be frame, integration or mcp-apps",
     );
     need(CATEGORIES.has(manifest.category), `manifest category must be one of ${[...CATEGORIES].join(", ")}`);
-    // A server the person runs themselves on this computer: asked for as `local`, named, on one port Misty opens to
-    // the app once they allow it. Misty never starts it.
-    const server = manifest.local_server;
+    need(manifest.local_server === undefined, "local_server is gone: an app's server is one of its packages");
     const asksLocal = Array.isArray(manifest.permissions) && manifest.permissions.includes("local");
-    need(
-      server === undefined
-        ? !asksLocal
-        : asksLocal && plain(server) && Object.keys(server).every((key) => key === "name" || key === "port") &&
-            typeof server.name === "string" && server.name.trim() !== "" && server.name.length <= 64 &&
-            Number.isInteger(server.port) && server.port >= 1024 && server.port <= 65535,
-      "local_server names the server and its port (1024 or above), and comes with the local permission",
-    );
+    const servers = Array.isArray(app?.packages) && app.packages.length > 0;
+    need(asksLocal === servers, "an app asks for local exactly when it has packages, the servers it runs on this computer");
     problems.push(...briefProblems(manifest, app?.id));
   }
-  need(app?.server_program === undefined && app?.manifest?.server === undefined, "Misty runs no app's own server");
+  need(app?.server_program === undefined && app?.manifest?.server === undefined, "an app's server is one of its packages");
+  need(app?.packages === undefined || (Array.isArray(app.packages) && app.packages.length <= 4), "packages must be a list of at most 4");
+  const packageIds = new Set();
+  for (const pack of Array.isArray(app?.packages) ? app.packages : []) {
+    need(!packageIds.has(pack?.id), `package ${pack?.id} is listed twice`);
+    packageIds.add(pack?.id);
+    problems.push(...appPackageProblems(pack, app?.id));
+  }
   need(Array.isArray(app?.add_copies) && app.add_copies.every((c) => safePath(c?.from) && safePath(c?.to)), "add_copies must be paths inside the bundle");
   need(app?.add_files === undefined || Array.isArray(app.add_files), "add_files must be a list");
   for (const file of Array.isArray(app?.add_files) ? app.add_files : []) {
@@ -537,10 +536,22 @@ export function toolProblems(entry) {
   need(LICENSES.has(entry?.license), `license ${JSON.stringify(entry?.license)} isn't an open one Misty may carry`);
   need(entry?.description === undefined || (typeof entry.description === "string" && entry.description.length <= 300), "description must be a short line");
   need(typeof entry?.version === "string" && VERSION.test(entry.version), "version must be the release it is pinned to");
+  buildProblems(entry, TOOL_PLATFORMS, need);
+  const allowed = new Set(["id", "name", "maker", "source", "license", "description", "version", "platforms"]);
+  need(Object.keys(entry ?? {}).every((key) => allowed.has(key)), "a tool entry says only what it is, its release and its builds");
+  return problems;
+}
+
+/**
+ * Problems with the builds of a tool or an app's package: one per platform, each the maker's own `.zip` or `.tar.gz`
+ * release asset with its sha256 and size, and `bin`, the program's path inside it, or the program itself as the
+ * release asset, with `bin` its file name.
+ */
+function buildProblems(entry, platforms, need) {
   const builds = Object.entries(entry?.platforms ?? {});
   need(builds.length > 0, "needs a build for at least one platform");
   for (const [platform, build] of builds as [string, any][]) {
-    need(TOOL_PLATFORMS.has(platform), `platform ${platform} isn't one Misty runs on`);
+    need(platforms.has(platform), `platform ${platform} isn't one Misty runs on`);
     need(
       typeof build?.url === "string" &&
         typeof entry?.source === "string" &&
@@ -559,8 +570,84 @@ export function toolProblems(entry) {
     need(!platform.startsWith("windows-") || (typeof build?.bin === "string" && build.bin.endsWith(".exe")), `${platform} bin must be an .exe`);
     need(Object.keys(build ?? {}).every((key) => ["url", "sha256", "size", "bin"].includes(key)), `${platform} says only its url, sha256, size and bin`);
   }
-  const allowed = new Set(["id", "name", "maker", "source", "license", "description", "version", "platforms"]);
-  need(Object.keys(entry ?? {}).every((key) => allowed.has(key)), "a tool entry says only what it is, its release and its builds");
+}
+
+/** The platforms an app's package may have a build for: the ones Misty's desktop app runs on. */
+export const PACKAGE_PLATFORMS = new Set(["macos-aarch64", "macos-x86_64", "windows-x86_64", "windows-aarch64"]);
+const PORT_NAME = /^[a-z][a-z0-9-]{0,31}$/;
+const CONFIG_KEY = /^[a-z][a-z0-9_]{0,63}$/;
+
+/**
+ * The placeholders a server's arguments, environment and config may use, which Misty fills in as it starts the
+ * server: `{data}` its own data folder, `{origins}` the app's page origins, `{port.<name>}` each port it was given.
+ */
+function placeholdersProblems(value, ports) {
+  const wrong = [];
+  for (const [, name] of String(value).matchAll(/\{([^}]*)\}/g)) {
+    const port = name.startsWith("port.") ? name.slice("port.".length) : null;
+    if (name !== "data" && name !== "origins" && !(port !== null && ports.has(port))) wrong.push(name);
+  }
+  return wrong;
+}
+
+/**
+ * Problems with one of an app's packages: a server program the app needs on this computer, pinned to one release of
+ * its maker with a build per platform, as a tool is. Misty installs it with the app and starts it when the app's page
+ * opens. `server.ports` are the ports it asks for by name; Misty gives it each one when it's free, or another, and
+ * passes the ports it gave through `args`, `env` and `config` (keys it sets in the server's own TOML file in its data
+ * folder). `ready` is how the line the server prints once it listens begins.
+ */
+export function appPackageProblems(pack, appId) {
+  const problems = [];
+  const need = (ok, text) => ok || problems.push(`${appId ?? "?"}: package ${pack?.id ?? "?"}: ${text}`);
+  need(typeof pack?.id === "string" && ID.test(pack.id), "id must be lowercase letters, digits and hyphens");
+  need(typeof pack?.name === "string" && pack.name.trim() !== "" && pack.name.length <= 64, "needs a name");
+  need(typeof pack?.maker === "string" && pack.maker.trim() !== "", "needs its maker, who is credited");
+  need(typeof pack?.source === "string" && GITHUB_REPO.test(pack.source), "source must be the maker's GitHub repository");
+  need(LICENSES.has(pack?.license), `license ${JSON.stringify(pack?.license)} isn't an open one Misty may carry`);
+  need(typeof pack?.version === "string" && VERSION.test(pack.version), "version must be the release it is pinned to");
+  buildProblems(pack, PACKAGE_PLATFORMS, need);
+  const server = pack?.server;
+  need(plain(server), "needs its server: its ports, how it starts and when it is ready");
+  if (plain(server)) {
+    const ports = Object.entries(plain(server.ports) ? server.ports : {});
+    need(ports.length > 0 && ports.length <= 8, "server.ports names between 1 and 8 ports");
+    for (const [name, port] of ports) {
+      need(PORT_NAME.test(name), `port name ${name} must be lowercase letters, digits and hyphens`);
+      need(Number.isInteger(port) && port >= 1024 && port <= 65535, `port ${name} must be 1024 or above`);
+    }
+    const names = new Set(ports.map(([name]) => name));
+    const filled = (value, what) => {
+      need(typeof value === "string" && value.length <= 512, `${what} must be a short string`);
+      const wrong = placeholdersProblems(value, names);
+      need(wrong.length === 0, `${what} uses ${wrong.join(", ")}, which Misty doesn't fill in`);
+    };
+    need(server.args === undefined || (Array.isArray(server.args) && server.args.length <= 32), "server.args must be a list");
+    (Array.isArray(server.args) ? server.args : []).forEach((arg, index) => filled(arg, `server.args[${index}]`));
+    need(server.env === undefined || plain(server.env), "server.env must map names to values");
+    for (const [name, value] of Object.entries(plain(server.env) ? server.env : {})) {
+      need(ENV_NAME.test(name), `server.env ${name} must be an environment variable's name`);
+      filled(value, `server.env ${name}`);
+    }
+    const config = server.config;
+    need(
+      config === undefined ||
+        (plain(config) && Object.keys(config).every((key) => key === "file" || key === "set") &&
+          typeof config.file === "string" && /^[A-Za-z0-9_.-]+\.toml$/.test(config.file) && plain(config.set)),
+      "server.config names a TOML file in the server's data folder and the keys Misty sets in it",
+    );
+    for (const [key, value] of Object.entries(plain(config?.set) ? config.set : {})) {
+      need(CONFIG_KEY.test(key), `server.config key ${key} must be a plain TOML key`);
+      filled(value, `server.config ${key}`);
+    }
+    need(typeof server.ready === "string" && server.ready.trim() !== "" && server.ready.length <= 64, "server.ready is how the line it prints once it listens begins");
+    need(
+      Object.keys(server).every((key) => ["ports", "args", "env", "config", "ready"].includes(key)),
+      "server says only its ports, args, env, config and ready",
+    );
+  }
+  const allowed = new Set(["id", "name", "maker", "source", "license", "version", "platforms", "server"]);
+  need(Object.keys(pack ?? {}).every((key) => allowed.has(key)), "a package says only what it is, its release, its builds and its server");
   return problems;
 }
 

@@ -99,6 +99,7 @@ async function built(config) {
     manifest: versioned(config.manifest, recipe.version),
     add_copies: config.add_copies ?? [],
     strip_top: config.strip_top ?? false,
+    ...(config.packages ? { packages: config.packages } : {}),
     ...(await integrationOf(config, { local: !BUILDS_URL })),
   };
   const problems = entryProblems(entry, { local: !BUILDS_URL });
@@ -151,6 +152,7 @@ async function pin(listed) {
     manifest: versioned(config.manifest, version),
     add_copies: config.add_copies ?? [],
     strip_top: config.strip_top ?? false,
+    ...(config.packages ? { packages: config.packages } : {}),
     // An integration written here (`apps/<id>/integration.js`) gives an app with no tools of its own its MCP tools; Misty
     // writes it beside the maker's release, under `misty/`, and loads it into the running app.
     ...(await integrationOf(config)),
