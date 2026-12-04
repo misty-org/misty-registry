@@ -132,14 +132,14 @@ test("an app's integration is refused before anything is bundled when it is out 
   await assert.rejects(integrationOf({ id: "x", manifest: { mcp: "integration", integration: "misty/x.js" }, integration_shared: "../craft" }), /integration_shared names a file/);
   await assert.rejects(integrationOf({ id: "no-such-app", manifest: { mcp: "integration", integration: "misty/x.js" } }), /apps\/no-such-app\/integration\.js is missing/);
   await assert.rejects(integrationOf({ id: "x", build: true, manifest: { mcp: "integration", integration: "misty/x.js" }, integration_shared: "missing" }), /integrations\/missing\.js is missing/);
-  const boredgamz = pinnedApps().find((app) => app.id === "boredgamz");
+  const excalidraw = pinnedApps().find((app) => app.id === "excalidraw");
   const { apps, problems, scripts } = await withIntegrations([
-    { ...boredgamz, add_files: [{ path: "misty/old.js" }] },
+    { ...excalidraw, add_files: [{ path: "misty/old.js" }] },
     { id: "not-described-here", manifest: {} },
   ]);
   assert.deepEqual(problems, []);
   assert.equal(scripts.size, 0);
-  assert.deepEqual(apps.map((app: any) => app.id), ["boredgamz", "not-described-here"]);
+  assert.deepEqual(apps.map((app: any) => app.id), ["excalidraw", "not-described-here"]);
   assert.equal("add_files" in apps[0], false);
 });
 
