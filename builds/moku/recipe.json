@@ -4,6 +4,6 @@
   "upstream": "moku-project/Moku",
   "ref": "v0.15.1",
   "commit": "2a75fbd6b80d0387c18793be34fbb6faccf631c5",
-  "version": "0.15.1-misty.1",
+  "version": "0.15.1-misty.2",
   "license": "Apache-2.0"
 }

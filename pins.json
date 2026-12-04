@@ -634,13 +634,13 @@
       "maker": "Moku Project",
       "upstream": "moku-project/Moku",
       "license": "Apache-2.0",
-      "version": "0.15.1-misty.1",
-      "tag": "0.15.1-misty.1",
+      "version": "0.15.1-misty.2",
+      "tag": "0.15.1-misty.2",
       "commit": "2a75fbd6b80d0387c18793be34fbb6faccf631c5",
       "built": true,
-      "url": "https://registry.mistysys.com/apps/moku-web-0.15.1-misty.1-e612de2bfe1a.zip",
-      "sha256": "3897608246d5c1565084a31ad21f53315fd443f1c69fdf47de68e06c2cf09c95",
-      "size": 4637526,
+      "url": "https://registry.mistysys.com/apps/moku-web-0.15.1-misty.2-aa7dc0075f3b.zip",
+      "sha256": "176a54af8a24280f0c959be1a1aed09ce72c75c0cdc51540adcf72a8ddfb290a",
+      "size": 4637596,
       "logo": "https://raw.githubusercontent.com/moku-project/Moku/2a75fbd6b80d0387c18793be34fbb6faccf631c5/static/moku_logo.png",
       "permissions": [
         "local"
