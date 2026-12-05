@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import { pathToFileURL } from "node:url";
 import { currentApps } from "./files.ts";
 import { INDEX_SCHEMA, minified, pinnedApps } from "./index.ts";
-import { CATEGORIES, dedupe, LISTINGS } from "./kinds.ts";
+import { CATEGORIES, dedupe, LISTINGS, PICKS } from "./kinds.ts";
 import { makerLogin, pluginProblems, skillProblems } from "./lib.ts";
 
 const root = new URL("../", import.meta.url);
@@ -69,11 +69,14 @@ function listing(kind: (typeof LISTINGS)[number], bundles: any, images: any) {
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
-/** The category an app's own file here names, read at build so changing it needs no new pin. */
-function appCategory(id: string) {
+/** The category and icon crop an app's own file here names, read at build so changing them needs no new pin. */
+function appListing(id: string) {
   const path = new URL(`apps/${id}.json`, root);
-  const category = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")).category : undefined;
-  return typeof category === "string" ? { category } : {};
+  const file = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
+  return {
+    ...(typeof file.category === "string" ? { category: file.category } : {}),
+    ...(typeof file.icon_crop === "number" ? { icon_crop: file.icon_crop } : {}),
+  };
 }
 
 /** How many of each category's first entries a kind's top shard carries, for the shelves of its page. */
@@ -124,7 +127,8 @@ export function built({ apps = pinnedApps() } = {}) {
     schema: INDEX_SCHEMA,
     sections: {
       categories: section("categories", CATEGORIES.map(([id, name]) => ({ id, name }))),
-      apps: section("apps", apps.map((app) => appWithBlobs({ ...app, ...appCategory(app.id) }, images))),
+      picks: section("picks", PICKS.map((pick) => ({ ...pick, apps: pick.apps.filter((id) => apps.some((app) => app.id === id)) }))),
+      apps: section("apps", apps.map((app) => appWithBlobs({ ...app, ...appListing(app.id) }, images))),
       engines: section("engines", entries("engines")),
       tools: section("tools", entries("tools")),
       speech: section("speech", {

@@ -27,6 +27,15 @@ export const CATEGORIES = [
 
 export const CATEGORY_IDS = new Set<string>(CATEGORIES.map(([id]) => id));
 
+export const PICKS = [
+  {
+    id: "everyday",
+    title: "Everyday tools",
+    detail: "On your computer",
+    apps: ["it-tools", "cyberchef", "photocraft", "pdfcraft"],
+  },
+] as const;
+
 /**
  * The kinds of listing the crawls and the hand-written folders fill. Each is a shard of the index of its own, read
  * only when someone opens it. An app, an engine, a speech model and an ignore template have their own shapes and are

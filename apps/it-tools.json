@@ -1,0 +1,25 @@
+{
+  "id": "it-tools",
+  "build": true,
+  "name": "IT-Tools",
+  "description": "Handy tools for developers: converters, generators, formatters and more",
+  "maker": "Corentin Thomasset",
+  "category": "development",
+  "icon": "public/android-chrome-512x512.png",
+  "manifest": {
+    "name": "IT-Tools",
+    "brief": "IT-Tools is a collection of small tools on one page each: converters (JSON, YAML, TOML, XML, CSV, bases, dates, colors, cases), generators (UUIDs, ULIDs, tokens, passwords, hashes, QR codes, lorem ipsum), formatters and parsers (SQL, XML, JWT, URLs, user agents, phone numbers, IBANs) and calculators (subnets, chmod, crontab, percentages). The home page lists them; each tool's page has its fields under its title, and most show their result as soon as a field changes. It works on what is typed into it; it does not open or save Space files.\n\nTo do a job: find_tools with a word such as uuid, yaml or subnet gives each tool's path; open_tool shows it. read_tool then lists the open tool's text fields, each with its index, label and value (results are usually read-only fields), and the page's text. set_field puts text into a field by its index or label, and the result updates on its own; read_tool again to read it. Switches, sliders and dropdowns are not fields: change those with the browser tools on the page.",
+    "logo": "android-chrome-512x512.png",
+    "entry": "index.html",
+    "category": "tools",
+    "opens": [],
+    "own_origin": true,
+    "inline_scripts": false,
+    "shim": false,
+    "network": [],
+    "permissions": [],
+    "mcp": "integration",
+    "integration": "misty/integration.js"
+  },
+  "strip_top": false
+}

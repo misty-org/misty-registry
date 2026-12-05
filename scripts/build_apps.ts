@@ -27,7 +27,7 @@ export function recipeOf(id) {
   if (!COMMIT.test(recipe.commit ?? "")) problems.push("commit must be the full commit the build is pinned to");
   if (!VERSION.test(recipe.version ?? "")) problems.push("version must be one folder name");
   if (!LICENSES.has(recipe.license) || !BUILT_LICENSES.has(recipe.license)) {
-    problems.push("license must be MIT or Apache-2.0");
+    problems.push("license must be MIT, Apache-2.0, GPL-3.0 or AGPL-3.0");
   }
   if (recipe.paths !== undefined && !(Array.isArray(recipe.paths) && recipe.paths.every((path) => typeof path === "string"))) {
     problems.push("paths must list the folders the build needs");

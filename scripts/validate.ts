@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { built } from "./build.ts";
 import { withIntegrations } from "./files.ts";
 import { pinnedApps } from "./index.ts";
-import { CATEGORY_IDS, MOST_ROOT_BYTES, MOST_SHARD_BYTES } from "./kinds.ts";
+import { CATEGORY_IDS, MOST_ROOT_BYTES, MOST_SHARD_BYTES, PICKS } from "./kinds.ts";
 import { briefProblems, engineProblems, entryProblems, mcpProblems, ignoreProblems, modelProblems, pluginProblems, policyProblems, skillProblems, sourceConfigProblems, speechProblems, toolProblems } from "./lib.ts";
 
 const root = new URL("../", import.meta.url);
@@ -46,8 +46,8 @@ for (const id of described) {
   const integrationPath =
     manifest.mcp === "integration" || manifest.collab === "integration"
       ? typeof config.integration_shared === "string"
-        ? `integrations/${config.integration_shared}.js`
-        : `${config.build ? "builds" : "apps"}/${id}/integration.js`
+        ? `integrations/${config.integration_shared}.ts`
+        : `${config.build ? "builds" : "apps"}/${id}/integration.ts`
       : undefined;
   if (integrationPath && !existsSync(new URL(integrationPath, root))) problems.push(`${id}: ${integrationPath} is missing`);
   const pagePath = config.build && typeof manifest.entry === "string" && !manifest.entry.split("/").includes("..") ? `builds/${id}/app/${manifest.entry}` : undefined;
@@ -61,6 +61,13 @@ for (const id of described) {
   );
 }
 for (const id of seen) if (!described.includes(id)) problems.push(`${id}: pinned in index.min.json but not described in apps/`);
+const pickIds = new Set();
+for (const pick of PICKS) {
+  if (pickIds.has(pick.id)) problems.push(`picks/${pick.id}: listed twice`);
+  pickIds.add(pick.id);
+  if (!pick.apps.length) problems.push(`picks/${pick.id}: names no apps`);
+  for (const id of pick.apps) if (!described.includes(id)) problems.push(`picks/${pick.id}: ${id} is not described in apps/`);
+}
 // Speech models, voices and engines: each entry fit to ship, every id once, and the gathered files current.
 const speechIds = new Set();
 for (const group of ["hearing", "support"]) {

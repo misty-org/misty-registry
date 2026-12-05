@@ -25,7 +25,7 @@ export async function integrationOf(config, { local = false } = {}) {
   const folder = config.build ? "builds" : "apps";
   const shared = typeof config.integration_shared === "string" ? config.integration_shared : null;
   if (shared !== null && !/^[a-z][a-z0-9-]*$/.test(shared)) throw new Error(`${config.id}: integration_shared names a file in integrations/`);
-  const source = shared ? `integrations/${shared}.js` : `${folder}/${config.id}/integration.js`;
+  const source = shared ? `integrations/${shared}.ts` : `${folder}/${config.id}/integration.ts`;
   if (!existsSync(join(root, source))) throw new Error(`${config.id}: ${source} is missing`);
   const { file, ...script } = await scriptFile(join(root, source), { local });
   return { add_files: [{ path, ...script }], file };

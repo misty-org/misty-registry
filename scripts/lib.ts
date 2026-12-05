@@ -14,7 +14,7 @@ export const LICENSES = new Set([
   "LGPL-3.0", "LPPL-1.3c", "MIT", "MIT-0", "MPL-2.0", "MS-PL", "MS-RL", "MulanPSL-2.0", "NCSA", "OFL-1.1", "OSL-3.0",
   "PostgreSQL", "UPL-1.0", "Unlicense", "Zlib", "MIT OR Apache-2.0",
 ]);
-export const BUILT_LICENSES = new Set(["MIT", "Apache-2.0", "MIT OR Apache-2.0"]);
+export const BUILT_LICENSES = new Set(["MIT", "Apache-2.0", "MIT OR Apache-2.0", "GPL-3.0", "AGPL-3.0"]);
 export const CATEGORIES = new Set(["tools", "text", "canvas", "scene", "image", "timeline", "pages", "table", "notebook", "records", "map"]);
 export const PERMISSIONS = new Set(["files", "chat.post", "rooms", "members", "agents", "local"]);
 /** The most a maker's release may be, as Misty's installer allows. */
@@ -117,7 +117,7 @@ export function entryProblems(app, { local = false } = {}) {
   // mirror of the maker's own release, whose address (`source`) is kept so the copy can be checked against it.
   if (app?.built) {
     need(/^[0-9a-f]{40}$/.test(app?.commit ?? ""), "a built app names the upstream commit it was built from");
-    need(BUILT_LICENSES.has(app?.license), "a built app is MIT, Apache-2.0 or MIT OR Apache-2.0");
+    need(BUILT_LICENSES.has(app?.license), "a built app is MIT, Apache-2.0, MIT OR Apache-2.0, GPL-3.0 or AGPL-3.0");
     need(
       typeof app?.url === "string" &&
         (app.url.startsWith(BUILDS_ORIGIN) || (local && app.url.startsWith("file:///"))) &&
@@ -146,6 +146,10 @@ export function entryProblems(app, { local = false } = {}) {
   need(
     app?.icon_render === undefined || ["theme", "color", "plate-dark", "plate-light"].includes(app.icon_render),
     "icon_render must be theme, color, plate-dark or plate-light",
+  );
+  need(
+    app?.icon_crop === undefined || (typeof app.icon_crop === "number" && app.icon_crop > 0 && app.icon_crop <= 0.4),
+    "icon_crop must be the share of each edge cut from the icon at small sizes, above 0 and at most 0.4",
   );
   // Optional pictures for Explore, from the maker's repository at the pinned tag, like the logo.
   const picture = (url) =>
@@ -324,7 +328,7 @@ const isTriple = (value, positive) =>
   Array.isArray(value) && value.length === 3 && value.every((one) => typeof one === "number" && (!positive || one > 0));
 
 /**
- * Problems with a model's `recipe`, which tells `misty-models` (misty's `src-tauri/features/models/runtime`) how to run
+ * Problems with a model's `recipe`, which tells Misty's worker (misty's `src-tauri/features/models/runtime`, run in `misty-agents worker`) how to run
  * it, so a new model needs no new Misty: `text` (which file, query and passage prefixes, most tokens, padding, which
  * output and how to pool it), `picture` (which file, input and output names, pooling, and size, mean and std when its
  * `preprocessor` doesn't say), `label`, the phrase a picture's labels are written into (`{}` for the label), and

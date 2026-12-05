@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "baseUrl": ".",
+    "paths": {
+      "@misty/sdk": ["../misty-sdk/packages/sdk/src/index.ts"],
+      "@misty/sdk/mcp-apps": ["../misty-sdk/packages/sdk/src/mcp_apps.ts"],
+      "@misty/sdk/*": ["../misty-sdk/packages/sdk/src/*.ts", "../misty-sdk/packages/sdk/src/*/index.ts"],
+      "*": ["../misty-sdk/node_modules/*"]
+    }
+  },
+  "include": ["integrations/*.ts", "apps/*/integration.ts", "builds/*/integration.ts"]
+}

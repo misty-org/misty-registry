@@ -153,7 +153,7 @@ async function pin(listed) {
     add_copies: config.add_copies ?? [],
     strip_top: config.strip_top ?? false,
     ...(config.packages ? { packages: config.packages } : {}),
-    // An integration written here (`apps/<id>/integration.js`) gives an app with no tools of its own its MCP tools; Misty
+    // An integration written here (`apps/<id>/integration.ts`) gives an app with no tools of its own its MCP tools; Misty
     // writes it beside the maker's release, under `misty/`, and loads it into the running app.
     ...(await integrationOf(config)),
   };

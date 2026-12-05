@@ -26,7 +26,7 @@ function pointers(root: any) {
 test("the root holds only pointers, each to a shard named and checked by its own checksum", () => {
   assert.equal(document.root.schema, INDEX_SCHEMA);
   assert.deepEqual(Object.keys(document.root).sort(), ["listings", "schema", "sections"]);
-  assert.deepEqual(Object.keys(document.root.sections).sort(), ["apps", "categories", "engines", "ignore", "models", "speech", "tools"]);
+  assert.deepEqual(Object.keys(document.root.sections).sort(), ["apps", "categories", "engines", "ignore", "models", "picks", "speech", "tools"]);
   assert.deepEqual(Object.keys(document.root.listings), [...LISTINGS]);
   const named = pointers(document.root);
   for (const { name, pointer } of named) {
@@ -130,8 +130,8 @@ test("an app's integration is refused before anything is bundled when it is out 
   assert.deepEqual(await integrationOf({ id: "x" }), {});
   await assert.rejects(integrationOf({ id: "x", manifest: { mcp: "integration", integration: "src/x.js" } }), /an integration goes under misty\//);
   await assert.rejects(integrationOf({ id: "x", manifest: { mcp: "integration", integration: "misty/x.js" }, integration_shared: "../craft" }), /integration_shared names a file/);
-  await assert.rejects(integrationOf({ id: "no-such-app", manifest: { mcp: "integration", integration: "misty/x.js" } }), /apps\/no-such-app\/integration\.js is missing/);
-  await assert.rejects(integrationOf({ id: "x", build: true, manifest: { mcp: "integration", integration: "misty/x.js" }, integration_shared: "missing" }), /integrations\/missing\.js is missing/);
+  await assert.rejects(integrationOf({ id: "no-such-app", manifest: { mcp: "integration", integration: "misty/x.js" } }), /apps\/no-such-app\/integration\.ts is missing/);
+  await assert.rejects(integrationOf({ id: "x", build: true, manifest: { mcp: "integration", integration: "misty/x.js" }, integration_shared: "missing" }), /integrations\/missing\.ts is missing/);
   const excalidraw = pinnedApps().find((app) => app.id === "excalidraw");
   const { apps, problems, scripts } = await withIntegrations([
     { ...excalidraw, add_files: [{ path: "misty/old.js" }] },

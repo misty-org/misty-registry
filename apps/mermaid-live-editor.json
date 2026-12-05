@@ -8,7 +8,7 @@
   "icon": "static/favicon.svg",
   "manifest": {
     "name": "Mermaid live editor",
-    "brief": "Mermaid Live Editor writes diagrams as text: flowcharts, sequence, class, state, entity relationship, Gantt and pie charts in Mermaid's language, with the code on the left and the drawn diagram on the right. It opens and saves .mmd and .mermaid files in the Space, and everyone with the file open edits the same text live.\n\nRead the source with text_read first. For a small change, such as adding a step or renaming a node, use text_replace on one exact piece of the source, so others' edits at the same time are kept. To rewrite the diagram, or change its kind (flowchart TD to sequenceDiagram), use text_write with the whole new source. text_undo takes back your own last change. Read it again to check.",
+    "brief": "Mermaid Live Editor writes diagrams as text: flowcharts, sequence, class, state, entity relationship, Gantt and pie charts in Mermaid's language, with the code on the left and the drawn diagram on the right. It opens and saves .mmd and .mermaid files in the Space, and everyone with the file open edits the same text live.\n\nRead the diagram with text_read first: its text is the Mermaid source. For a small change, such as adding a step or renaming a node, use text_replace on one exact piece of that text, so others' edits at the same time are kept. To rewrite the diagram, or change its kind (flowchart TD to sequenceDiagram), use text_write with the whole new source as text. text_undo takes back your own last change. Read it again to check.",
     "logo": "favicon.svg",
     "entry": "index.html",
     "category": "text",

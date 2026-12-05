@@ -16,3 +16,8 @@ Copyright (c) 2020 - 2023 Knut Sveidqvist
 Excalidraw, built around https://github.com/excalidraw/excalidraw (the @excalidraw/excalidraw package)
 MIT License
 Copyright (c) 2020 Excalidraw
+
+IT-Tools, built from https://github.com/CorentinTh/it-tools
+GNU General Public License v3.0
+Copyright (C) 2023 Corentin Thomasset
+Source: builds/it-tools in this repository, at the upstream commit its recipe pins

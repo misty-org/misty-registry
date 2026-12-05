@@ -1,0 +1,9 @@
+{
+  "id": "it-tools",
+  "name": "IT-Tools",
+  "upstream": "CorentinTh/it-tools",
+  "ref": "main",
+  "commit": "d505845f918e946ec300af7b36efc107e2f66e9e",
+  "version": "2024.10.22+d505845",
+  "license": "GPL-3.0"
+}
