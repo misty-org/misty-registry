@@ -628,9 +628,9 @@
       "tag": "2.0.67",
       "commit": "e615c591355169c33a8122f450bf48cd41968aa3",
       "built": true,
-      "url": "https://registry.mistysys.com/apps/mermaid-live-editor-web-2.0.67-cdc4eee32e40.zip",
-      "sha256": "686ee48fa0d9c582c5e9039a6ef52471f9b12be9f2dcc9ba58a0ce48037cb2ce",
-      "size": 7515840,
+      "url": "https://registry.mistysys.com/apps/mermaid-live-editor-web-2.0.67-7cde62bd2a9a.zip",
+      "sha256": "39a361ed914b8286e2df1e5638207f48b77c53674b102b37b2ad30e8fba70243",
+      "size": 7515841,
       "logo": "https://raw.githubusercontent.com/mermaid-js/mermaid-live-editor/e615c591355169c33a8122f450bf48cd41968aa3/static/favicon.svg",
       "permissions": [
         "files",
@@ -638,7 +638,7 @@
       ],
       "manifest": {
         "name": "Mermaid live editor",
-        "brief": "Mermaid Live Editor writes diagrams as text: flowcharts, sequence, class, state, entity relationship, Gantt and pie charts in Mermaid's language, with the code on the left and the drawn diagram on the right. It opens and saves .mmd and .mermaid files in the Space, and everyone with the file open edits the same text live.\n\nRead the source with text_read first. For a small change, such as adding a step or renaming a node, use text_replace on one exact piece of the source, so others' edits at the same time are kept. To rewrite the diagram, or change its kind (flowchart TD to sequenceDiagram), use text_write with the whole new source. text_undo takes back your own last change. Read it again to check.",
+        "brief": "Mermaid Live Editor writes diagrams as text: flowcharts, sequence, class, state, entity relationship, Gantt and pie charts in Mermaid's language, with the code on the left and the drawn diagram on the right. It opens and saves .mmd and .mermaid files in the Space, and everyone with the file open edits the same text live.\n\nRead the diagram with text_read first: its text is the Mermaid source. For a small change, such as adding a step or renaming a node, use text_replace on one exact piece of that text, so others' edits at the same time are kept. To rewrite the diagram, or change its kind (flowchart TD to sequenceDiagram), use text_write with the whole new source as text. text_undo takes back your own last change. Read it again to check.",
         "logo": "favicon.svg",
         "entry": "index.html",
         "category": "text",
@@ -672,9 +672,9 @@
       "tag": "0.15.1-misty.2",
       "commit": "2a75fbd6b80d0387c18793be34fbb6faccf631c5",
       "built": true,
-      "url": "https://registry.mistysys.com/apps/moku-web-0.15.1-misty.2-aa7dc0075f3b.zip",
-      "sha256": "176a54af8a24280f0c959be1a1aed09ce72c75c0cdc51540adcf72a8ddfb290a",
-      "size": 4637596,
+      "url": "https://registry.mistysys.com/apps/moku-web-0.15.1-misty.2-23b42317024e.zip",
+      "sha256": "4f33ed01c56e1efdce9f74be43555e98502768fbbe0a28d1615b61dd9fba24eb",
+      "size": 4637699,
       "logo": "https://raw.githubusercontent.com/moku-project/Moku/2a75fbd6b80d0387c18793be34fbb6faccf631c5/static/moku_logo.png",
       "permissions": [
         "local"
@@ -986,7 +986,7 @@
       "tag": "r187.1",
       "commit": "7e89746a687bb88271253698fa108b1dd59825d0",
       "built": true,
-      "url": "https://registry.mistysys.com/apps/threejs-editor-web-r187.1-7f35f8f020cb.zip",
+      "url": "https://registry.mistysys.com/apps/threejs-editor-web-r187.1-6dcf5a6730e3.zip",
       "sha256": "fdef6b2086c79e89f9fc4875b64a82c82719bf5a2a89af3beb91f45f8a1dc9cb",
       "size": 4765805,
       "logo": "https://raw.githubusercontent.com/mrdoob/three.js/7e89746a687bb88271253698fa108b1dd59825d0/editor/images/icon.png",
@@ -996,7 +996,7 @@
       ],
       "manifest": {
         "name": "three.js editor",
-        "brief": "The three.js editor builds 3D scenes: objects (boxes, spheres, cylinders, cones, tori, planes), lights and cameras in a tree. The menus are along the top (File, Edit, Add), the viewport is in the middle, and the scene tree with each object's properties is on the right. It opens and saves .three scene files in the Space, and everyone with the scene open sees it live.\n\nRead the scene with scene_read first: each object's uuid, type, name, position, rotation in degrees, scale, color and children. scene_add adds a shape (box, sphere, cylinder, cone, torus, plane) or a light (point_light, directional_light, ambient_light, spot_light), with an optional name, position, rotation, scale and color as #rrggbb. scene_change changes an object by uuid, scene_remove takes it out with what is in it, and scene_undo takes back your own last change.",
+        "brief": "The three.js editor builds 3D scenes: objects (boxes, spheres, cylinders, cones, tori, planes), lights and cameras in a tree. The menus are along the top (File, Edit, Add), the viewport is in the middle, and the scene tree with each object's properties is on the right. It opens and saves .three scene files in the Space, and everyone with the scene open sees it live.\n\nRead the scene with scene_read first: every object as a flat list, each with its id, type, name, parent (left out for one straight in the scene), position, rotation in degrees, scale, material color, its children's ids and whether it is visible, plus what the person has selected. scene_add takes objects, each a shape (box, sphere, cylinder, cone, torus, plane) or a light (point_light, directional_light, ambient_light, spot_light) as its type, with an optional name, parent, position, rotation, scale, visible and material color as #rrggbb, and gives back their ids. scene_change takes changes, each an id with only the fields to change, scene_remove takes ids and removes each with what is in it, and scene_undo takes back your own last change.",
         "logo": "editor/images/icon.png",
         "entry": "editor/index.html",
         "category": "scene",
