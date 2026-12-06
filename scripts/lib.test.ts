@@ -39,25 +39,7 @@ test("an entry that could not be trusted is refused", () => {
 });
 
 import { readFileSync } from "node:fs";
-import { engineProblems, speechProblems } from "./lib.ts";
-
-const parakeet = JSON.parse(readFileSync(new URL("../speech/hearing/parakeet-tdt-0-6b-v3.json", import.meta.url), "utf8"));
-
-test("a hearing model is refused as a voice", () => {
-  assert.notDeepEqual(speechProblems(parakeet, "voices"), []);
-});
-
-test("a speech model that isn't open, or comes from elsewhere, is refused", () => {
-  for (const bad of [
-    { ...parakeet, license: "CC-BY-NC-4.0" },
-    { ...parakeet, credit: undefined },
-    { ...parakeet, family: "unknown" },
-    { ...parakeet, languages: ["english"] },
-    { ...parakeet, package: { ...parakeet.package, url: "https://example.com/model.tar.bz2" } },
-    { ...parakeet, package: { ...parakeet.package, sha256: "x" } },
-    { ...parakeet, files: { encoder: "../encoder.onnx" } },
-  ]) assert.notDeepEqual(speechProblems(bad, "hearing"), []);
-});
+import { engineProblems } from "./lib.ts";
 
 test("an engine entry says only how it installs", () => {
   const claude = { id: "claude", name: "Claude Code", install: { route: "maker-build", npm: "@anthropic-ai/claude-code" } };
@@ -169,7 +151,6 @@ test("what the blob steps add to the index is a blob on the registry, named by i
   assert.notDeepEqual(entryProblems({ ...mirrored, logo_source: "https://example.com/icon.png" }), []);
   assert.notDeepEqual(entryProblems({ ...mirrored, logo: "https://example.com/icon.png" }), []);
   assert.notDeepEqual(entryProblems({ ...mirrored, screenshots: ["https://example.com/shot.png"] }), []);
-  assert.notDeepEqual(speechProblems({ ...parakeet, sample: { ...blob, type: "audio/mpeg" } }, "hearing"), []);
   assert.equal(makerLogin(skill), "anthropics");
   assert.equal(makerLogin({ registry: { name: "io.github.ChromeDevTools/chrome-devtools-mcp" } }), "chromedevtools");
   assert.equal(makerLogin({ registry: { name: "com.example/mcp" } }), null);

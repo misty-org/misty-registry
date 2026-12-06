@@ -86,8 +86,8 @@ const byRank = (a: any, b: any) => (b.rank ?? 0) - (a.rank ?? 0) || a.id.localeC
 
 /**
  * The index as a root and its shards. The root holds nothing but pointers, each a path and the checksum and size of
- * what is there, so it stays small however much is listed: one per section (the categories, apps, engines, tools, speech
- * models, text and picture models and ignore templates, read whole at launch) and, for each listing, its top shard
+ * what is there, so it stays small however much is listed: one per section (the categories, apps, engines, tools and
+ * ignore templates, read whole at launch) and, for each listing, its top shard
  * (the first few of each category by rank, which is all its page needs) and one shard per category, read when someone
  * opens that category or searches it. A shard is named by its own checksum so it never changes under its name, and is checked against
  * the root, which is what the signature covers.
@@ -103,11 +103,6 @@ export function built({ apps = pinnedApps() } = {}) {
   };
   const bundles = made("bundles.json");
   const images = made("images.json");
-  const mirrors: Record<string, string> = made("speech_mirrors.json")?.mirrors ?? {};
-  const withMirror = (pkg: any) => (mirrors[pkg?.sha256] ? { ...pkg, mirror: mirrors[pkg.sha256] } : pkg);
-  const mirrored = (entry: any) =>
-    ({ ...entry, package: Array.isArray(entry.package) ? entry.package.map(withMirror) : withMirror(entry.package) });
-  const modelEntries = (folder: string) => (existsSync(new URL(`${folder}/`, root)) ? entries(folder) : []);
   const listings: Record<string, unknown> = {};
   for (const kind of LISTINGS) {
     const items = listing(kind, bundles, images).sort(byRank);
@@ -131,16 +126,6 @@ export function built({ apps = pinnedApps() } = {}) {
       apps: section("apps", apps.map((app) => appWithBlobs({ ...app, ...appListing(app.id) }, images))),
       engines: section("engines", entries("engines")),
       tools: section("tools", entries("tools")),
-      speech: section("speech", {
-        hearing: entries("speech/hearing").map(mirrored),
-        support: entries("speech/support").map(mirrored),
-      }),
-      models: section("models", {
-        text: modelEntries("models/text").map(mirrored),
-        picture: modelEntries("models/picture").map(mirrored),
-        captions: modelEntries("models/captions").map(mirrored),
-        voice: modelEntries("models/voice").map(mirrored),
-      }),
       ignore: section("ignore", entries("ignore")),
     },
     listings,

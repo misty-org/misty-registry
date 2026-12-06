@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   BLOBS_ORIGIN, BUILDS_ORIGIN, MAX_BRIEF, SCRIPTS_ORIGIN, briefProblems, entryProblems, isBlobUrl, makerLogin, mirrorName,
-  modelProblems, pluginProblems, policyProblems, sourceConfigProblems, speechProblems, engineProblems, ignoreProblems,
+  pluginProblems, policyProblems, sourceConfigProblems, engineProblems, ignoreProblems,
   toolProblems, mcpProblems,
 } from "./lib.ts";
 
@@ -167,122 +167,6 @@ test("a page that runs code from strings or inline scripts must say so in its ma
   assert.deepEqual(policyProblems("x", {}, { page: "<!-- <script>go()</script> --><script> </script>" }), []);
   assert.deepEqual(policyProblems("x", { inline_scripts: true }, { page: inline }), []);
   assert.deepEqual(policyProblems("x", {}, {}), []);
-});
-
-test("a voice activity model is a support model with its role", () => {
-  const vad = read("../speech/support/silero-vad.json");
-  assert.deepEqual(speechProblems(vad, "support"), []);
-  assert.notDeepEqual(speechProblems({ ...vad, role: "asr" }, "support"), []);
-  assert.notDeepEqual(speechProblems({ ...vad, files: {} }, "support"), []);
-  assert.notDeepEqual(speechProblems({ ...vad, package: undefined }, "support"), []);
-  assert.notDeepEqual(speechProblems({ ...vad, package: [vad.package] }, "support"), []);
-  assert.notDeepEqual(speechProblems({ ...vad, package: { ...vad.package, kind: "tar.bz2" } }, "support"), []);
-  assert.notDeepEqual(speechProblems({ ...vad, package: { ...vad.package, size: 3 * 1024 * 1024 * 1024 } }, "support"), []);
-  assert.notDeepEqual(speechProblems({ ...vad, package: { ...vad.package, mirror: "https://example.com/vad.onnx" } }, "support"), []);
-  assert.deepEqual(speechProblems({ ...vad, package: { ...vad.package, mirror: `${BLOBS_ORIGIN}${vad.package.sha256}` } }, "support"), []);
-  assert.notDeepEqual(speechProblems({ ...vad, files: { Model: "silero_vad.onnx" } }, "support"), []);
-  assert.notDeepEqual(speechProblems({ ...vad, license: "CC-BY-4.0" }, "support"), []);
-});
-
-test("every hearing model in the registry is fit to ship and refuses a broken copy of itself", () => {
-  for (const name of ["moonshine-base-en", "omnilingual-asr-300m", "parakeet-tdt-0-6b-v3", "qwen3-asr-0-6b", "whisper-large-v3-turbo"]) {
-    const entry = read(`../speech/hearing/${name}.json`);
-    assert.deepEqual(speechProblems(entry, "hearing"), [], name);
-    for (const bad of [
-      { ...entry, disk_mb: 0 },
-      { ...entry, memory_mb: "1" },
-      { ...entry, description: "x".repeat(81) },
-      { ...entry, detects_language: "yes" },
-      { ...entry, words: undefined },
-      { ...entry, accuracy: 4 },
-      { ...entry, languages: [] },
-    ]) assert.notDeepEqual(speechProblems(bad, "hearing"), [], name);
-  }
-});
-
-const text = read("../models/text/multilingual-e5-small.json");
-const picture = read("../models/picture/siglip-base.json");
-const captions = read("../models/captions/vit-gpt2-captions.json");
-
-test("every text, picture and caption model in the registry is fit to ship", () => {
-  assert.deepEqual(modelProblems(text, "text"), []);
-  assert.deepEqual(modelProblems(picture, "picture"), []);
-  assert.deepEqual(modelProblems(captions, "captions"), []);
-  assert.notDeepEqual(modelProblems(text, "audio"), []);
-  assert.notDeepEqual(modelProblems(text, "picture"), []);
-});
-
-test("a model's package files are each pinned by checksum and named by its files", () => {
-  const [model, tokenizer, config] = text.package;
-  for (const bad of [
-    { ...text, package: [] },
-    { ...text, package: [{ ...model, sha256: "ABC" }, tokenizer, config] },
-    { ...text, package: [{ ...model, kind: "tar.bz2", folder: "x" }, tokenizer, config] },
-    { ...text, package: [{ ...model, url: "https://example.com/model.onnx" }, tokenizer, config] },
-    { ...text, package: [{ ...model, url: model.url.replace(/resolve\/[0-9a-f]+/, "resolve/main") }, tokenizer, config] },
-    { ...text, package: [{ ...model, url: model.url.replace("onnx/model_quantized.onnx", "onnx/../model_quantized.onnx") }, tokenizer, config] },
-    { ...text, package: [model, tokenizer, config, { ...config, url: config.url.replace("config.json", "extra.json") }] },
-    { ...text, package: [model, tokenizer, config, config] },
-    { ...text, package: [model, tokenizer] },
-    { ...text, package: [{ ...model, size: 0 }, tokenizer, config] },
-    { ...text, package: [null, tokenizer, config] },
-    { ...text, files: { ...text.files, model: "other.onnx" } },
-  ]) assert.notDeepEqual(modelProblems(bad, "text"), [], JSON.stringify(bad.package).slice(0, 160));
-});
-
-test("a one-file or archived model package names what is inside it", () => {
-  const url = "https://huggingface.co/acme/one/resolve/0123456789abcdef0123456789abcdef01234567/model.onnx";
-  const one = { ...text, package: { url, sha256: sha, size: 10, kind: "file" }, files: { model: "model.onnx", tokenizer: "model.onnx", config: "model.onnx" } };
-  assert.deepEqual(modelProblems(one, "text"), []);
-  assert.notDeepEqual(modelProblems({ ...one, files: { ...one.files, config: "config.json" } }, "text"), []);
-  const archive = {
-    ...text,
-    package: { url: "https://github.com/k2-fsa/sherpa-onnx/releases/download/x/e5.tar.bz2", sha256: sha, size: 10, kind: "tar.bz2", folder: "e5" },
-    files: { model: "model.onnx", tokenizer: "tokenizer.json", config: "config.json" },
-  };
-  assert.deepEqual(modelProblems(archive, "text"), []);
-  assert.notDeepEqual(modelProblems({ ...archive, package: { ...archive.package, folder: undefined } }, "text"), []);
-  assert.notDeepEqual(modelProblems({ ...archive, files: { ...archive.files, model: "model.bin" } }, "text"), []);
-  assert.notDeepEqual(modelProblems({ ...archive, files: { model: "model.onnx", config: "config.json" } }, "text"), []);
-});
-
-test("a model's recipe says exactly what it does and how to run it", () => {
-  for (const [bad, group] of [
-    [{ ...text, recipe: undefined }, "text"],
-    [{ ...text, recipe: [] }, "text"],
-    [{ ...text, recipe: { ...text.recipe, extra: 1 } }, "text"],
-    [{ ...text, recipe: { text: { ...text.recipe.text, unknown: 1 } } }, "text"],
-    [{ ...text, recipe: { text: { ...text.recipe.text, model: "missing" } } }, "text"],
-    [{ ...text, recipe: { text: { ...text.recipe.text, max_tokens: 9000 } } }, "text"],
-    [{ ...text, recipe: { text: { ...text.recipe.text, pooling: "max" } } }, "text"],
-    [{ ...text, recipe: { text: { ...text.recipe.text, query_prefix: 1 } } }, "text"],
-    [{ ...text, recipe: { text: { ...text.recipe.text, pad_to_max: "yes" } } }, "text"],
-    [{ ...text, tasks: ["embed-text", "embed-text"] }, "text"],
-    [{ ...text, tasks: ["embed-text", "label"] }, "text"],
-    [{ ...text, tasks: ["summarize"] }, "text"],
-    [{ ...text, tasks: [] }, "text"],
-    [{ ...text, family: "whisper" }, "text"],
-    [{ ...text, license: "CC-BY-4.0" }, "text"],
-    [{ ...text, license: "MIT AND Apache-2.0" }, "picture"],
-    [{ ...text, dimensions: 0 }, "text"],
-    [{ ...text, languages: ["english"] }, "text"],
-    [{ ...text, description: "" }, "text"],
-    [{ ...text, source: "http://example.com" }, "text"],
-    [{ ...picture, recipe: { ...picture.recipe, picture: { ...picture.recipe.picture, size: 8 } } }, "picture"],
-    [{ ...picture, recipe: { ...picture.recipe, picture: { ...picture.recipe.picture, mean: [0.5, 0.5] } } }, "picture"],
-    [{ ...picture, recipe: { ...picture.recipe, picture: { ...picture.recipe.picture, std: [0.5, 0, 0.5] } } }, "picture"],
-    [{ ...picture, recipe: { ...picture.recipe, picture: { ...picture.recipe.picture, pooling: "sum" } } }, "picture"],
-    [{ ...picture, recipe: { ...picture.recipe, picture: { ...picture.recipe.picture, crop: true } } }, "picture"],
-    [{ ...picture, recipe: { ...picture.recipe, picture: { ...picture.recipe.picture, model: "nope" } } }, "picture"],
-    [{ ...picture, recipe: { ...picture.recipe, label: "a photo" } }, "picture"],
-    [{ ...picture, recipe: { picture: picture.recipe.picture, label: picture.recipe.label }, tasks: ["embed-picture", "label"] }, "picture"],
-    [{ ...captions, recipe: { caption: { ...captions.recipe.caption, start_token: "x" } } }, "captions"],
-    [{ ...captions, recipe: { caption: { ...captions.recipe.caption, decoder: "missing" } } }, "captions"],
-    [{ ...captions, tasks: ["embed-text"] }, "captions"],
-  ] as [any, string][]) assert.notDeepEqual(modelProblems(bad, group), [], JSON.stringify(bad).slice(0, 300));
-  const sized = { ...picture, recipe: { ...picture.recipe, picture: { ...picture.recipe.picture, size: 224, mean: [0.5, 0.5, 0.5], std: [0.5, 0.5, 0.5] } } };
-  assert.deepEqual(modelProblems(sized, "picture"), []);
-  assert.deepEqual(modelProblems({ ...captions, dimensions: undefined }, "captions"), []);
 });
 
 test("a plugin says what it brings, at least one thing", () => {

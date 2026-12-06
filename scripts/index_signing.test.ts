@@ -26,7 +26,7 @@ function pointers(root: any) {
 test("the root holds only pointers, each to a shard named and checked by its own checksum", () => {
   assert.equal(document.root.schema, INDEX_SCHEMA);
   assert.deepEqual(Object.keys(document.root).sort(), ["listings", "schema", "sections"]);
-  assert.deepEqual(Object.keys(document.root.sections).sort(), ["apps", "categories", "engines", "ignore", "models", "picks", "speech", "tools"]);
+  assert.deepEqual(Object.keys(document.root.sections).sort(), ["apps", "categories", "engines", "ignore", "picks", "tools"]);
   assert.deepEqual(Object.keys(document.root.listings), [...LISTINGS]);
   const named = pointers(document.root);
   for (const { name, pointer } of named) {

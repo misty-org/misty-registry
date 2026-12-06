@@ -46,7 +46,6 @@ jobs:
           path: |
             work/bundles.json
             work/images.json
-            work/speech_mirrors.json
           key: registry-blobs-${{ github.run_id }}
           restore-keys: registry-blobs-
       - name: Start from what the bucket kept when the cache has nothing
@@ -57,15 +56,12 @@ jobs:
         run: node scripts/mirror_images.ts --jobs 8
       - name: Upload the blobs that aren't hosted yet
         run: node scripts/ship_blobs.ts
-      - name: Copy each speech, text and picture model into the blobs
-        run: node scripts/mirror_speech.ts
       - name: Keep what this run made of the blobs
         uses: actions/cache/save@v6
         with:
           path: |
             work/bundles.json
             work/images.json
-            work/speech_mirrors.json
           key: registry-blobs-${{ github.run_id }}
       - name: Keep what this run made of the blobs on the bucket too
         run: node scripts/blob_state.ts keep

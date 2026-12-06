@@ -1,5 +1,5 @@
 // The registry's one content-addressed store: every file Misty fetches besides the index (a listing's bundle, an
-// app's pictures, a maker's face, a voice's sample) is a blob named by the sha256 of its exact bytes, served at
+// app's pictures, a maker's face) is a blob named by the sha256 of its exact bytes, served at
 // registry.mistysys.com/blobs/<sha256>, uploaded once and never replaced. Blobs are made in work/blobs/ (gitignored),
 // each with a `<sha256>.type` beside it naming its content type, and ship_blobs.ts uploads what the bucket lacks.
 // This file also holds the deterministic tar.gz writer bundles are made with, so the same files always make the same

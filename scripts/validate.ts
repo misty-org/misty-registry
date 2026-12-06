@@ -4,7 +4,7 @@ import { built } from "./build.ts";
 import { withIntegrations } from "./files.ts";
 import { pinnedApps } from "./index.ts";
 import { CATEGORY_IDS, MOST_ROOT_BYTES, MOST_SHARD_BYTES, PICKS } from "./kinds.ts";
-import { briefProblems, engineProblems, entryProblems, mcpProblems, ignoreProblems, modelProblems, pluginProblems, policyProblems, skillProblems, sourceConfigProblems, speechProblems, toolProblems } from "./lib.ts";
+import { briefProblems, engineProblems, entryProblems, mcpProblems, ignoreProblems, pluginProblems, policyProblems, skillProblems, sourceConfigProblems, toolProblems } from "./lib.ts";
 
 const root = new URL("../", import.meta.url);
 const current = await withIntegrations(pinnedApps());
@@ -67,30 +67,6 @@ for (const pick of PICKS) {
   pickIds.add(pick.id);
   if (!pick.apps.length) problems.push(`picks/${pick.id}: names no apps`);
   for (const id of pick.apps) if (!described.includes(id)) problems.push(`picks/${pick.id}: ${id} is not described in apps/`);
-}
-// Speech models, voices and engines: each entry fit to ship, every id once, and the gathered files current.
-const speechIds = new Set();
-for (const group of ["hearing", "support"]) {
-  for (const name of readdirSync(new URL(`speech/${group}/`, root)).filter((file) => file.endsWith(".json"))) {
-    const entry = JSON.parse(readFileSync(new URL(`speech/${group}/${name}`, root), "utf8"));
-    problems.push(...speechProblems(entry, group));
-    if (`${entry.id}.json` !== name) problems.push(`speech/${group}/${name}: its file is named after its id`);
-    if (speechIds.has(entry.id)) problems.push(`speech/${group}/${entry.id}: listed twice`);
-    speechIds.add(entry.id);
-  }
-}
-// Text and picture models: each entry fit to ship, every id once across them.
-const modelIds = new Set();
-for (const group of ["text", "picture", "captions", "voice"]) {
-  const folder = new URL(`models/${group}/`, root);
-  if (!existsSync(folder)) continue;
-  for (const name of readdirSync(folder).filter((file) => file.endsWith(".json"))) {
-    const entry = JSON.parse(readFileSync(new URL(name, folder), "utf8"));
-    problems.push(...modelProblems(entry, group));
-    if (`${entry.id}.json` !== name) problems.push(`models/${group}/${name}: its file is named after its id`);
-    if (modelIds.has(entry.id)) problems.push(`models/${group}/${entry.id}: listed twice`);
-    modelIds.add(entry.id);
-  }
 }
 for (const name of readdirSync(new URL("engines/", root)).filter((file) => file.endsWith(".json"))) {
   const entry = JSON.parse(readFileSync(new URL(`engines/${name}`, root), "utf8"));
@@ -169,5 +145,5 @@ if (problems.length) {
   process.exit(1);
 }
 console.log(
-  `index.min.json: ${seen.size} app(s), ${counts.plugins.ids.size} plugin(s), ${counts.skills.ids.size} skill(s) and ${counts.mcps.ids.size} MCP server(s) by hand, and ${sourceIds.size} source(s), ${speechIds.size} speech model(s), ${modelIds.size} text and picture model(s), ${toolIds.size} tool(s), ${ignoreIds.size} ignore template(s) valid.`,
+  `index.min.json: ${seen.size} app(s), ${counts.plugins.ids.size} plugin(s), ${counts.skills.ids.size} skill(s) and ${counts.mcps.ids.size} MCP server(s) by hand, and ${sourceIds.size} source(s), ${toolIds.size} tool(s), ${ignoreIds.size} ignore template(s) valid.`,
 );

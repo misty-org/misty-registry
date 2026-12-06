@@ -38,7 +38,7 @@ export const PICKS = [
 
 /**
  * The kinds of listing the crawls and the hand-written folders fill. Each is a shard of the index of its own, read
- * only when someone opens it. An app, an engine, a speech model and an ignore template have their own shapes and are
+ * only when someone opens it. An app, an engine, a tool and an ignore template have their own shapes and are
  * not listings.
  *
  * - plugins, skills: files in a maker's repository, pinned at a commit, read from the sources.
