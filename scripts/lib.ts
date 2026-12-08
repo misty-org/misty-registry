@@ -1,4 +1,4 @@
-import { CATEGORY_IDS, MOST_ALSO } from "./kinds.ts";
+import { CATEGORY_IDS } from "./kinds.ts";
 
 export const ID = /^[a-z][a-z0-9-]{1,62}$/;
 export const VERSION = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/;
@@ -24,39 +24,20 @@ const safePath = (path) =>
   typeof path === "string" && path !== "" && !path.includes("\\") && !path.includes(":") &&
   path.split("/").every((part) => part !== "" && part !== "." && part !== "..");
 
-/** The platforms Misty runs on, for the command-line Tools it runs. */
-export const PLATFORMS = new Set([
-  "macos-aarch64",
-  "macos-x86_64",
-  "linux-x86_64",
-  "linux-aarch64",
-]);
-
 export const SCRIPTS_ORIGIN = "https://registry.mistysys.com/files/";
 /** Where every blob is served: a file named by the sha256 of its exact bytes, uploaded once and never replaced. */
 export const BLOBS_ORIGIN = "https://registry.mistysys.com/blobs/";
-/** The most a listing's bundle may be, compressed. */
-export const MAX_BUNDLE_BYTES = 64 * 1024 * 1024;
 
 export const isBlobUrl = (url) => typeof url === "string" && url.startsWith(BLOBS_ORIGIN) && SHA256.test(url.slice(BLOBS_ORIGIN.length));
-
-/** A blob as an entry names it: its address on the registry, which is its checksum, and its size. */
-function blobProblems(blob, need, what, most, keys = ["url", "sha256", "size"]) {
-  need(blob && typeof blob === "object", `${what} must be a blob`);
-  need(typeof blob?.sha256 === "string" && SHA256.test(blob.sha256), `${what} sha256 must be 64 lowercase hex digits`);
-  need(typeof blob?.url === "string" && blob.url === `${BLOBS_ORIGIN}${blob?.sha256}`, `${what} url must be its blob on the registry, named by its sha256`);
-  need(Number.isInteger(blob?.size) && blob.size > 0 && blob.size <= most, `${what} size must be its bytes, within the limit`);
-  need(Object.keys(blob ?? {}).every((key) => keys.includes(key)), `${what} says only ${keys.join(", ")}`);
-}
 
 const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 
 /**
- * The GitHub login whose face a listing wears: its repository's owner, or for an MCP server the owner its MCP registry
- * name says it is published by (`io.github.<login>/…`). Lowercase, as logins don't tell case apart.
+ * The GitHub login whose face a listing wears: the owner an MCP server's MCP registry name says it is published by
+ * (`io.github.<login>/…`). Lowercase, as logins don't tell case apart.
  */
 export function makerLogin(entry) {
-  const owner = entry?.source?.repo?.split("/")[0] ?? /^io\.github\.([^/]+)\//.exec(entry?.registry?.name ?? "")?.[1];
+  const owner = /^io\.github\.([^/]+)\//.exec(entry?.registry?.name ?? "")?.[1];
   return typeof owner === "string" && LOGIN.test(owner) ? owner.toLowerCase() : null;
 }
 
@@ -258,36 +239,12 @@ export function engineProblems(entry) {
   return problems;
 }
 
-/** The platforms a tool may have a build for: the ones Misty runs on, Windows included. */
-export const TOOL_PLATFORMS = new Set([...PLATFORMS, "windows-x86_64", "windows-aarch64"]);
-/** The most one tool's release asset may be. */
-export const MAX_TOOL_BYTES = 256 * 1024 * 1024;
+/** The most one build of an app's package may be. */
+export const MAX_PACKAGE_BYTES = 256 * 1024 * 1024;
 const GITHUB_REPO = /^https:\/\/github\.com\/[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 /**
- * Problems with one tool entry: a command-line program Misty runs for the person (the GitHub CLI, Git on Windows),
- * pinned to one release of its maker with a build per platform, each the maker's own `.zip` or `.tar.gz`
- * release asset with its sha256 and size, and `bin`, the program's path inside it, or the program itself as the
- * release asset, with `bin` its file name.
- */
-export function toolProblems(entry) {
-  const problems = [];
-  const need = (ok, text) => ok || problems.push(`tools/${entry?.id ?? "?"}: ${text}`);
-  need(typeof entry?.id === "string" && ID.test(entry.id), "id must be lowercase letters, digits and hyphens");
-  need(typeof entry?.name === "string" && entry.name.trim() !== "", "needs a name");
-  need(typeof entry?.maker === "string" && entry.maker.trim() !== "", "needs its maker, who is credited");
-  need(typeof entry?.source === "string" && GITHUB_REPO.test(entry.source), "source must be the maker's GitHub repository");
-  need(LICENSES.has(entry?.license), `license ${JSON.stringify(entry?.license)} isn't an open one Misty may carry`);
-  need(entry?.description === undefined || (typeof entry.description === "string" && entry.description.length <= 300), "description must be a short line");
-  need(typeof entry?.version === "string" && VERSION.test(entry.version), "version must be the release it is pinned to");
-  buildProblems(entry, TOOL_PLATFORMS, need);
-  const allowed = new Set(["id", "name", "maker", "source", "license", "description", "version", "platforms"]);
-  need(Object.keys(entry ?? {}).every((key) => allowed.has(key)), "a tool entry says only what it is, its release and its builds");
-  return problems;
-}
-
-/**
- * Problems with the builds of a tool or an app's package: one per platform, each the maker's own `.zip` or `.tar.gz`
+ * Problems with the builds of an app's package: one per platform, each the maker's own `.zip` or `.tar.gz`
  * release asset with its sha256 and size, and `bin`, the program's path inside it, or the program itself as the
  * release asset, with `bin` its file name.
  */
@@ -303,13 +260,8 @@ function buildProblems(entry, platforms, need) {
         (build.url.endsWith(".zip") || build.url.endsWith(".tar.gz") || build.url.split("/").pop() === build.bin),
       `${platform} must be the maker's own .zip or .tar.gz release asset, or the program itself named as its bin`,
     );
-    need(
-      !platform.startsWith("linux-") ||
-        (typeof build?.url === "string" && (build.url.endsWith(".tar.gz") || build.url.split("/").pop() === build.bin)),
-      `${platform} must be a .tar.gz, which Linux's own tar unpacks, or the program itself`,
-    );
     need(typeof build?.sha256 === "string" && SHA256.test(build.sha256), `${platform} sha256 must be 64 lowercase hex digits`);
-    need(Number.isInteger(build?.size) && build.size > 0 && build.size <= MAX_TOOL_BYTES, `${platform} size must be its bytes, within the limit`);
+    need(Number.isInteger(build?.size) && build.size > 0 && build.size <= MAX_PACKAGE_BYTES, `${platform} size must be its bytes, within the limit`);
     need(safePath(build?.bin), `${platform} bin must be the program's path inside the archive`);
     need(!platform.startsWith("windows-") || (typeof build?.bin === "string" && build.bin.endsWith(".exe")), `${platform} bin must be an .exe`);
     need(Object.keys(build ?? {}).every((key) => ["url", "sha256", "size", "bin"].includes(key)), `${platform} says only its url, sha256, size and bin`);
@@ -395,56 +347,14 @@ export function appPackageProblems(pack, appId) {
   return problems;
 }
 
-const MARKER = /^(?:\*\.[A-Za-z0-9][A-Za-z0-9._-]{0,31}|[A-Za-z0-9][A-Za-z0-9._ -]{0,63})\/?$/;
-
-/**
- * Problems with one ignore template: the lines Misty offers to add to a folder's .mistyignore when the folder holds
- * one of its markers (a file's name, `*.ext` for any name ending so, a trailing `/` for a folder).
- */
-export function ignoreProblems(entry) {
-  const problems = [];
-  const need = (ok, text) => ok || problems.push(`ignore/${entry?.id ?? "?"}: ${text}`);
-  need(typeof entry?.id === "string" && ID.test(entry.id), "id must be lowercase letters, digits and hyphens");
-  need(typeof entry?.name === "string" && entry.name.trim() !== "" && entry.name.length <= 40, "needs a short name");
-  need(
-    Array.isArray(entry?.markers) && entry.markers.length > 0 && entry.markers.length <= 16 &&
-      entry.markers.every((marker) => typeof marker === "string" && MARKER.test(marker)),
-    "markers must be a few file or folder names, or *.ext",
-  );
-  need(
-    Array.isArray(entry?.rules) && entry.rules.length > 0 && entry.rules.length <= 100 &&
-      entry.rules.every(
-        (rule) =>
-          typeof rule === "string" && rule.trim() === rule && rule !== "" && rule.length <= 200 &&
-          !/[\r\n]/.test(rule) && !rule.startsWith("#") && !rule.startsWith("!"),
-      ),
-    "rules must be .gitignore lines that leave things out, one per entry",
-  );
-  need(new Set(entry?.rules ?? []).size === (entry?.rules ?? []).length, "a rule is listed twice");
-  const allowed = new Set(["id", "name", "markers", "rules"]);
-  need(Object.keys(entry ?? {}).every((key) => allowed.has(key)), "an ignore template says only its name, markers and rules");
-  return problems;
-}
-
-/** Where a listing comes from: a folder or file of a public repository, at one full commit. */
-function sourceProblems(source, need, what) {
-  need(source && typeof source === "object", `${what} needs its source`);
-  if (!source || typeof source !== "object") return;
-  need(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(source.repo ?? ""), `${what} repo must be the maker's repository, owner/name`);
-  need(/^[0-9a-f]{40}$/.test(source.commit ?? ""), `${what} commit must be the full commit it is pinned to`);
-  need(source.path === "." || safePath(source.path), `${what} path must be a path inside the repository, or . for its top`);
-  need(Object.keys(source).every((key) => ["repo", "commit", "path"].includes(key)), `${what} says only its repo, commit and path`);
-}
-
 const REGISTRY_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 /**
- * What every listing says, whatever its kind: who made it, what it is, how it is filed and where it came from, the
- * other places the same thing was found, and its `rank`, how it sorts among its kind (its repository's stars). A
- * listing of files comes from a maker's repository at a commit (`source`, with its `license`); an MCP server is picked
- * by hand and carries no license, since nothing of it is copied. `extra` names what a kind adds.
+ * What every listing says, whatever its kind: who made it, what it is, how it is filed, and its `rank`, how it sorts
+ * among its kind (its repository's stars). A listing is picked by hand and carries no license, since nothing of it is
+ * copied. `extra` names what a kind adds.
  */
-function listingProblems(entry, folder: string, from: "repo" | "hand", extra: string[]) {
+function listingProblems(entry, folder: string, extra: string[]) {
   const problems: string[] = [];
   const need = (ok, text) => ok || problems.push(`${folder}/${entry?.id ?? "?"}: ${text}`);
   need(typeof entry?.id === "string" && ID.test(entry.id), "id must be lowercase letters, digits and hyphens");
@@ -452,51 +362,12 @@ function listingProblems(entry, folder: string, from: "repo" | "hand", extra: st
   need(typeof entry?.description === "string" && entry.description.trim() !== "" && entry.description.length <= 200, "needs a short description");
   need(typeof entry?.maker === "string" && entry.maker.trim() !== "", "needs its maker, who is credited");
   need(CATEGORY_IDS.has(entry?.category), "category must be one of the registry's categories");
-  need(entry?.digest === undefined || /^[0-9a-f]{32}$/.test(entry.digest), "digest must be 32 lowercase hex digits");
   need(entry?.rank === undefined || (Number.isInteger(entry.rank) && entry.rank >= 0), "rank must be a count, such as its repository's stars");
-  const same = (other) =>
-    /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(other?.repo ?? "") && (other?.path === "." || safePath(other?.path));
-  need(
-    entry?.also === undefined || (Array.isArray(entry.also) && entry.also.length <= MOST_ALSO && entry.also.every(same)),
-    "also must name the other places with the same thing",
-  );
-  // What the index adds to a listing: its bundle, exactly what it is at its pinned commit, and its maker's face, both
-  // blobs on the registry (`scripts/bundle.ts`, `scripts/mirror_images.ts`).
+  // What the index adds to a listing: its maker's face, a blob on the registry (`scripts/mirror_images.ts`).
   need(entry?.avatar === undefined || isBlobUrl(entry.avatar), "avatar must be a blob on the registry");
-  if (entry?.bundle !== undefined) {
-    need(from === "repo", "only a listing of files from a repository has a bundle");
-    blobProblems(entry.bundle, need, "bundle", MAX_BUNDLE_BYTES);
-  }
-  const allowed = ["id", "name", "description", "maker", "category", "digest", "also", "rank", "avatar", "bundle", ...extra];
-  if (from === "repo") {
-    allowed.push("license", "source");
-    need(LICENSES.has(entry?.license), `license ${JSON.stringify(entry?.license)} isn't one Misty may carry`);
-    sourceProblems(entry?.source, need, "source");
-  }
+  const allowed = ["id", "name", "description", "maker", "category", "rank", "avatar", ...extra];
   need(Object.keys(entry ?? {}).every((key) => allowed.includes(key)), `a ${folder} entry says only ${allowed.join(", ")}`);
   return { problems, need };
-}
-
-/** A skill (`skills/<id>.json`): a folder holding a `SKILL.md`, pinned in its maker's repository; nothing of it is kept here. */
-export function skillProblems(entry) {
-  return listingProblems(entry, "skills", "repo", []).problems;
-}
-
-/**
- * A plugin (`plugins/<id>.json`): a bundle in a marketplace of its maker's repository, pinned at one commit. It says
- * what it brings (`includes`) so a person can tell a plugin of skills from one of agents, commands or tools.
- */
-export function pluginProblems(entry) {
-  const { problems, need } = listingProblems(entry, "plugins", "repo", ["includes"]);
-  const includes = entry?.includes;
-  need(includes && typeof includes === "object", "needs what it includes");
-  if (includes && typeof includes === "object") {
-    for (const key of ["skills", "agents", "commands"]) need(Number.isInteger(includes[key]) && includes[key] >= 0, `includes.${key} must be a count`);
-    for (const key of ["hooks", "mcp"]) need(typeof includes[key] === "boolean", `includes.${key} must say whether it has them`);
-    need(Object.keys(includes).every((key) => ["skills", "agents", "commands", "hooks", "mcp"].includes(key)), "includes says only skills, agents, commands, hooks and mcp");
-    need(includes.skills > 0 || includes.agents > 0 || includes.commands > 0 || includes.hooks === true || includes.mcp === true, "a plugin brings at least one skill, agent, command, hook or MCP server");
-  }
-  return problems;
 }
 
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
@@ -510,7 +381,7 @@ export const PACKAGE_TYPES = ["npm", "pypi", "oci"];
  * for in `env`), or both. `registry` names it in the MCP registry, where its versions come from.
  */
 export function mcpProblems(entry) {
-  const { problems, need } = listingProblems(entry, "mcps", "hand", ["homepage", "remote", "package", "env", "registry"]);
+  const { problems, need } = listingProblems(entry, "mcps", ["homepage", "remote", "package", "env", "registry"]);
   need(entry?.remote !== undefined || entry?.package !== undefined, "an MCP server is reached at an address (remote), run from a package, or both");
   need(entry?.homepage === undefined || (typeof entry.homepage === "string" && /^https:\/\/\S+$/.test(entry.homepage)), "homepage must be the maker's https page");
   if (entry?.remote !== undefined) {
@@ -546,41 +417,5 @@ export function mcpProblems(entry) {
     need(REGISTRY_NAME.test(entry.registry?.name ?? ""), "registry.name must be the server's name in the MCP registry");
     need(Object.keys(entry.registry ?? {}).every((key) => key === "name"), "registry says only its name");
   }
-  return problems;
-}
-
-/**
- * A source (`sources/<id>.json`): a public repository the crawl reads plugins and skills from.
- * Everything it finds is pinned to the commit it was read at.
- */
-export function sourceConfigProblems(entry) {
-  const problems: string[] = [];
-  const need = (ok, text) => ok || problems.push(`sources/${entry?.id ?? "?"}: ${text}`);
-  need(typeof entry?.id === "string" && ID.test(entry.id) && entry.id.length <= 32, "id must be lowercase letters, digits and hyphens, short enough to lead an entry's id");
-  need(typeof entry?.name === "string" && entry.name.trim() !== "" && entry.name.length <= 60, "needs a short name");
-  need(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(entry?.repo ?? ""), "repo must be the maker's repository, owner/name");
-  need(entry?.maker === undefined || (typeof entry.maker === "string" && entry.maker.trim() !== ""), "maker must be a name");
-  need(entry?.ref === undefined || /^[A-Za-z0-9._\/-]{1,100}$/.test(entry.ref), "ref must be a branch or tag name");
-  need(entry?.limit === undefined || (Number.isInteger(entry.limit) && entry.limit >= 1 && entry.limit <= 1000), "limit is 1 to 1000");
-  need(entry?.priority === undefined || (Number.isInteger(entry.priority) && entry.priority >= 1 && entry.priority <= 1000), "priority is 1 to 1000, the lowest winning when two sources list the same thing");
-  need(entry?.skills !== undefined || entry?.plugins !== undefined, "a source holds plugins, skills or both");
-  for (const kind of ["skills", "plugins"]) {
-    const part = entry?.[kind];
-    if (part === undefined) continue;
-    need(part && typeof part === "object" && !Array.isArray(part), `${kind} must be an object`);
-    if (!part || typeof part !== "object") continue;
-    const allowed = kind === "skills" ? ["paths"] : ["index"];
-    need(Object.keys(part).every((key) => allowed.includes(key)), `${kind} says only ${allowed.join(", ")}`);
-    need(
-      part.paths === undefined || (Array.isArray(part.paths) && part.paths.length <= 32 && part.paths.every(safePath)),
-      `${kind}.paths must be folders inside the repository`,
-    );
-    need(part.index === undefined || safePath(part.index), "plugins.index must be the marketplace file inside the repository");
-    need(kind !== "plugins" || part.index !== undefined, "plugins.index names the marketplace file, usually .claude-plugin/marketplace.json");
-  }
-  need(
-    Object.keys(entry ?? {}).every((key) => ["id", "name", "repo", "maker", "ref", "limit", "priority", "skills", "plugins"].includes(key)),
-    "a source says only its name, repo, maker, ref, limit, priority and what it holds",
-  );
   return problems;
 }

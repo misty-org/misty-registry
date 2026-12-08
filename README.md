@@ -11,8 +11,8 @@
   <a href="https://github.com/misty-org/misty-sdk">SDK</a>
 </p>
 
-Everything Misty can add, as shown in its Explore page: open-source apps, engines, command-line tools, and the
-skills, plugins and MCP servers it lists. It works like Homebrew's: entries land by reviewed pull request, and on
+Everything Misty can add: the open-source apps its Explore page shows, the engines agents run on, and the MCP
+servers an agent connects to. It works like Homebrew's: entries land by reviewed pull request, and on
 each merge CI builds the index, signs it (Ed25519) and publishes it to `registry.mistysys.com`, where Misty checks
 the signature before using it. The repository holds no app and no binary; each entry pins a maker's own release by its checksum.
 
@@ -33,8 +33,7 @@ covers every field, categories, integrations and the review.
 
 - [How the registry works](https://mistysys.com/docs/registry/how-it-works): the index, its shards and blobs,
   and how it reaches people.
-- [Other entries](https://mistysys.com/docs/registry/other-entries): MCP servers, skill sources, engines
-  and tools.
+- [Connectors and engines](https://mistysys.com/docs/registry/connectors-and-engines): MCP servers and engines.
 - [Maintaining the registry](https://mistysys.com/docs/registry/maintaining): builds, publishing and the
   signing key.
 

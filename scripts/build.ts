@@ -1,16 +1,15 @@
 // Gathers every entry into the index: index.min.json, which publish.ts signs for every Misty, and the shards its
 // listings are read from. Nothing of it is committed; it is built from the folders each time. Each section is built from its own folder; apps are the pins refresh wrote.
-// What the blob steps made, when they have run, goes in too: each listing's `bundle` and its maker's `avatar`
-// (bundle.ts, mirror_images.ts), and each app's pictures as blobs with their addresses kept as `<field>_source`. An
-// entry they have nothing for simply has none.
+// What the blob step made, when it has run, goes in too: each listing's maker's `avatar` (mirror_images.ts), and each
+// app's pictures as blobs with their addresses kept as `<field>_source`. An entry it has nothing for simply has none.
 //   node scripts/build.ts          writes site/index.min.json and site/index/ (unsigned, for trying it locally)
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { currentApps } from "./files.ts";
 import { INDEX_SCHEMA, minified, pinnedApps } from "./index.ts";
-import { CATEGORIES, dedupe, LISTINGS, PICKS } from "./kinds.ts";
-import { makerLogin, pluginProblems, skillProblems } from "./lib.ts";
+import { CATEGORIES, LISTINGS, PICKS } from "./kinds.ts";
+import { makerLogin } from "./lib.ts";
 
 const root = new URL("../", import.meta.url);
 const entries = (folder: string) =>
@@ -19,21 +18,13 @@ const entries = (folder: string) =>
     .sort()
     .map((name) => JSON.parse(readFileSync(new URL(`${folder}/${name}`, root), "utf8")));
 
-const priorities = new Map<string, number>(entries("sources").map((source) => [source.id, source.priority ?? 100]));
-const crawled = () =>
-  existsSync(new URL("work/crawled/", root))
-    ? entries("work/crawled").map((file) => ({ ...file, priority: priorities.get(file.source) ?? 100 }))
-    : [];
-
 /** What a blob step wrote to work/, or nothing when it hasn't run. */
 const made = (name: string) => (existsSync(new URL(`work/${name}`, root)) ? JSON.parse(readFileSync(new URL(`work/${name}`, root), "utf8")) : null);
 
-/** Each listing's bundle, made at the very commit and path the entry is pinned to, and its maker's face. */
-function withBlobs(kind: string, entry: any, bundles: any, images: any) {
-  const one = bundles?.[kind]?.[entry.id];
-  const same = one?.bundle && entry.source && ["repo", "commit", "path"].every((key) => one.source?.[key] === entry.source[key]);
+/** A listing with its maker's face. */
+function withAvatar(entry: any, images: any) {
   const avatar = images?.avatars?.[makerLogin(entry) ?? ""]?.url;
-  return { ...entry, ...(avatar ? { avatar } : {}), ...(same ? { bundle: one.bundle } : {}) };
+  return { ...entry, ...(avatar ? { avatar } : {}) };
 }
 
 /** An app's logo, banner and screenshots as their blobs, each keeping the address it was copied from. */
@@ -49,22 +40,9 @@ function appWithBlobs(app: any, images: any) {
   return out;
 }
 
-/** What a crawled entry must hold to be listed, checked again at build so an older crawl never lists what a newer rule refuses. */
-const CRAWL_CHECKS: Record<string, (entry: any) => string[]> = { plugins: pluginProblems, skills: skillProblems };
-
-/**
- * A listing's hand-written entries (which always win) and what each source's crawl found, as one entry per thing. Misty
- * installs a skill or plugin from its bundle, so once the bundle step has run, one it couldn't bundle (its
- * folder only a link at that commit, or too large) isn't listed, and a new one waits for the run that bundles it.
- */
-function listing(kind: (typeof LISTINGS)[number], bundles: any, images: any) {
-  const hand = existsSync(new URL(`${kind}/`, root)) ? entries(kind).map((entry) => ({ entry, priority: 0 })) : [];
-  const sound = CRAWL_CHECKS[kind] ?? (() => []);
-  const found = crawled().flatMap((file) =>
-    (file[kind] ?? []).filter((entry) => !sound(entry).length).map((entry) => ({ entry, priority: file.priority })),
-  );
-  const listed = dedupe([...hand, ...found]).map((entry) => withBlobs(kind, entry, bundles, images));
-  return bundles && kind !== "mcps" ? listed.filter((entry) => entry.bundle) : listed;
+/** A listing's entries, each written by hand in its folder. */
+function listing(kind: (typeof LISTINGS)[number], images: any) {
+  return existsSync(new URL(`${kind}/`, root)) ? entries(kind).map((entry) => withAvatar(entry, images)) : [];
 }
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -86,8 +64,8 @@ const byRank = (a: any, b: any) => (b.rank ?? 0) - (a.rank ?? 0) || a.id.localeC
 
 /**
  * The index as a root and its shards. The root holds nothing but pointers, each a path and the checksum and size of
- * what is there, so it stays small however much is listed: one per section (the categories, apps, engines, tools and
- * ignore templates, read whole at launch) and, for each listing, its top shard
+ * what is there, so it stays small however much is listed: one per section (the categories, the picks, apps and
+ * engines, read whole at launch) and, for each listing, its top shard
  * (the first few of each category by rank, which is all its page needs) and one shard per category, read when someone
  * opens that category or searches it. A shard is named by its own checksum so it never changes under its name, and is checked against
  * the root, which is what the signature covers.
@@ -101,11 +79,10 @@ export function built({ apps = pinnedApps() } = {}) {
     shards[path] = text;
     return { path, sha256: hash, size: Buffer.byteLength(text) };
   };
-  const bundles = made("bundles.json");
   const images = made("images.json");
   const listings: Record<string, unknown> = {};
   for (const kind of LISTINGS) {
-    const items = listing(kind, bundles, images).sort(byRank);
+    const items = listing(kind, images).sort(byRank);
     const groups = new Map<string, any[]>();
     for (const item of items) groups.set(item.category, [...(groups.get(item.category) ?? []), item]);
     const categories: Record<string, unknown> = {};
@@ -125,8 +102,6 @@ export function built({ apps = pinnedApps() } = {}) {
       picks: section("picks", PICKS.map((pick) => ({ ...pick, apps: pick.apps.filter((id) => apps.some((app) => app.id === id)) }))),
       apps: section("apps", apps.map((app) => appWithBlobs({ ...app, ...appListing(app.id) }, images))),
       engines: section("engines", entries("engines")),
-      tools: section("tools", entries("tools")),
-      ignore: section("ignore", entries("ignore")),
     },
     listings,
   };

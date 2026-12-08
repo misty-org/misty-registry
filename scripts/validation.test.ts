@@ -3,8 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   BLOBS_ORIGIN, BUILDS_ORIGIN, MAX_BRIEF, SCRIPTS_ORIGIN, briefProblems, entryProblems, isBlobUrl, makerLogin, mirrorName,
-  pluginProblems, policyProblems, sourceConfigProblems, engineProblems, ignoreProblems,
-  toolProblems, mcpProblems,
+  policyProblems, engineProblems, mcpProblems,
 } from "./lib.ts";
 
 const read = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
@@ -27,8 +26,9 @@ test("a mirror is named by its app, version and the start of its checksum", () =
   assert.equal(isBlobUrl(`${BLOBS_ORIGIN}${sha.toUpperCase()}`), false);
   assert.equal(isBlobUrl(`${BLOBS_ORIGIN}${sha}.png`), false);
   assert.equal(isBlobUrl(42), false);
-  assert.equal(makerLogin({ source: { repo: "Anthropics/skills" } }), "anthropics");
-  assert.equal(makerLogin({ source: { repo: "-bad/skills" } }), null);
+  assert.equal(makerLogin({ registry: { name: "io.github.Anthropics/mcp" } }), "anthropics");
+  assert.equal(makerLogin({ registry: { name: "io.github.-bad/mcp" } }), null);
+  assert.equal(makerLogin({ source: { repo: "anthropics/skills" } }), null);
   assert.equal(makerLogin(null), null);
 });
 
@@ -169,52 +169,33 @@ test("a page that runs code from strings or inline scripts must say so in its ma
   assert.deepEqual(policyProblems("x", {}, {}), []);
 });
 
-test("a plugin says what it brings, at least one thing", () => {
-  const plugin = {
+test("a listing says who made it and how it is filed, and nothing else", () => {
+  const server = {
     id: "acme-tools", name: "Acme tools", description: "Tools for Acme", maker: "acme", category: "development",
-    license: "MIT", source: { repo: "acme/plugins", commit: "d".repeat(40), path: "plugins/tools" },
-    includes: { skills: 2, agents: 0, commands: 1, hooks: false, mcp: false },
+    remote: { url: "https://mcp.acme.example/mcp" },
   };
-  assert.deepEqual(pluginProblems(plugin), []);
-  assert.deepEqual(pluginProblems({ ...plugin, includes: { skills: 0, agents: 0, commands: 0, hooks: false, mcp: true } }), []);
+  assert.deepEqual(mcpProblems(server), []);
+  assert.deepEqual(mcpProblems({ ...server, rank: 10 }), []);
   for (const bad of [
-    { ...plugin, includes: undefined },
-    { ...plugin, includes: { ...plugin.includes, skills: -1 } },
-    { ...plugin, includes: { ...plugin.includes, hooks: 1 } },
-    { ...plugin, includes: { ...plugin.includes, themes: 1 } },
-    { ...plugin, includes: { skills: 0, agents: 0, commands: 0, hooks: false, mcp: false } },
-    { ...plugin, source: { ...plugin.source, branch: "main" } },
-    { ...plugin, source: undefined },
-    { ...plugin, category: "misc" },
-    { ...plugin, digest: "abc" },
-    { ...plugin, rank: -1 },
-    { ...plugin, also: Array(9).fill({ repo: "a/b", path: "." }) },
-    { ...plugin, also: [{ repo: "a/b", path: "../x" }] },
-    { ...plugin, name: "x".repeat(81) },
-    { ...plugin, description: " " },
-  ]) assert.notDeepEqual(pluginProblems(bad), [], JSON.stringify(bad).slice(0, 120));
-  assert.deepEqual(pluginProblems({ ...plugin, digest: "e".repeat(32), rank: 10, also: [{ repo: "b/c", path: "." }] }), []);
+    { ...server, category: "misc" },
+    { ...server, rank: -1 },
+    { ...server, name: "x".repeat(81) },
+    { ...server, description: " " },
+    { ...server, maker: "" },
+    { ...server, digest: "e".repeat(32) },
+    { ...server, also: [{ repo: "b/c", path: "." }] },
+    { ...server, source: { repo: "acme/mcp", commit: "d".repeat(40), path: "." } },
+    { ...server, license: "MIT" },
+  ]) assert.notDeepEqual(mcpProblems(bad), [], JSON.stringify(bad).slice(0, 120));
 });
 
-test("every engine, tool, ignore template and MCP server in the registry is fit to ship", () => {
+test("every engine and MCP server in the registry is fit to ship", () => {
   for (const id of ["agy", "claude", "codex", "grok"]) assert.deepEqual(engineProblems(read(`../engines/${id}.json`)), [], id);
   assert.notDeepEqual(engineProblems({ id: "x", name: "X", install: { route: "npm", npm: "Bad Name" } }), []);
   assert.notDeepEqual(engineProblems({ id: "x", name: "X", maker: " ", install: { route: "none" } }), []);
   assert.notDeepEqual(engineProblems({ id: "x", name: "X", source: "http://x", install: { route: "none" } }), []);
   assert.notDeepEqual(engineProblems({ id: "x", name: "X", install: { route: "none", windows: "script" } }), []);
   assert.notDeepEqual(engineProblems(undefined), []);
-  assert.notDeepEqual(ignoreProblems({ id: "xy", name: "X", markers: ["package.json"], rules: ["dist", "dist"] }), []);
-  assert.deepEqual(ignoreProblems({ id: "xy", name: "X", markers: ["package.json", "*.csproj", "venv/"], rules: ["dist", "*.log"] }), []);
-  const linux = {
-    id: "gh", name: "GitHub CLI", maker: "GitHub", source: "https://github.com/cli/cli", license: "MIT", version: "2.106.0",
-    platforms: { "linux-x86_64": { url: "https://github.com/cli/cli/releases/download/v2.106.0/gh_linux_amd64.tar.gz", sha256: sha, size: 10, bin: "gh/bin/gh" } },
-  };
-  assert.deepEqual(toolProblems(linux), []);
-  assert.notDeepEqual(toolProblems({ ...linux, platforms: { "linux-x86_64": { ...linux.platforms["linux-x86_64"], url: linux.platforms["linux-x86_64"].url.replace(".tar.gz", ".zip") } } }), []);
-  assert.deepEqual(toolProblems({ ...linux, platforms: { "linux-x86_64": { ...linux.platforms["linux-x86_64"], url: "https://github.com/cli/cli/releases/download/v2.106.0/gh", bin: "gh" } } }), []);
-  assert.notDeepEqual(toolProblems({ ...linux, platforms: { "linux-x86_64": { ...linux.platforms["linux-x86_64"], mirror: "x" } } }), []);
-  assert.notDeepEqual(toolProblems({ ...linux, description: "x".repeat(301) }), []);
-  assert.notDeepEqual(toolProblems({ ...linux, version: "" }), []);
   for (const id of ["notion", "context7", "chrome-devtools"]) assert.deepEqual(mcpProblems(read(`../mcps/${id}.json`)), [], id);
 });
 
@@ -241,25 +222,4 @@ test("an MCP server's package, address and registry name are each checked", () =
     { ...local, registry: { name: "not-a-name" } },
     { ...local, registry: { name: "a/b", version: "1" } },
   ]) assert.notDeepEqual(mcpProblems(bad), [], JSON.stringify(bad).slice(0, 120));
-});
-
-test("a source's settings are bounded and say only what the crawl reads", () => {
-  const source = { id: "acme", name: "Acme", repo: "acme/skills", skills: { paths: ["skills"] } };
-  assert.deepEqual(sourceConfigProblems(source), []);
-  assert.deepEqual(sourceConfigProblems({ ...source, maker: "Acme", ref: "release/v1", limit: 10, priority: 5, plugins: { index: ".claude-plugin/marketplace.json" } }), []);
-  for (const bad of [
-    { ...source, id: "a".repeat(33) },
-    { ...source, name: "x".repeat(61) },
-    { ...source, maker: "" },
-    { ...source, ref: "bad ref" },
-    { ...source, limit: 0 },
-    { ...source, limit: 1001 },
-    { ...source, priority: 1.5 },
-    { ...source, skills: [] },
-    { ...source, skills: { paths: ["skills"], index: "x" } },
-    { ...source, skills: { paths: Array(33).fill("x") } },
-    { ...source, plugins: {} },
-    { ...source, plugins: { index: "../marketplace.json" } },
-    null,
-  ]) assert.notDeepEqual(sourceConfigProblems(bad), [], JSON.stringify(bad));
 });

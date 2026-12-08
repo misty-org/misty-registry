@@ -23,5 +23,5 @@ jobs:
       - name: List the pin changes
         run: |
           set -euo pipefail
-          if git diff --quiet pins.json; then echo "Every pin and source is current." >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          if git diff --quiet pins.json; then echo "Every pin is current." >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
           { echo "Pins to move. Run \`node scripts/refresh.ts\` and commit pins.json."; echo; echo '```diff'; git diff pins.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

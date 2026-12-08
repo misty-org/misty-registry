@@ -7,7 +7,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { categorize, cut, digestOf, slug, starsOf } from "./crawl_lib.ts";
+import { categorize, cut, digestOf, slug, starsOf } from "./mcp_lib.ts";
 import { mcpProblems, PACKAGE_TYPES } from "./lib.ts";
 
 const API = "https://registry.modelcontextprotocol.io/v0.1/servers";
@@ -17,7 +17,7 @@ async function page(cursor: string, search = "") {
   const query = new URLSearchParams({ version: "latest", limit: "100", ...(cursor ? { cursor } : {}), ...(search ? { search } : {}) });
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
-      const response = await fetch(`${API}?${query}`, { headers: { "user-agent": "misty-registry-crawl" } });
+      const response = await fetch(`${API}?${query}`, { headers: { "user-agent": "misty-registry" } });
       if (response.ok) return await response.json();
     } catch {}
     await new Promise((done) => setTimeout(done, 2000 * (attempt + 1)));

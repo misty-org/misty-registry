@@ -1,6 +1,6 @@
 // Copies every picture Explore shows into the blob store (scripts/blobs.ts), so Misty loads them from the registry
-// and checks each by its sha256: each app's logo, banner and screenshots, and the GitHub face of each listing's maker
-// (its repository's owner, fetched once per login). work/images.json keeps each blob beside the address it was copied
+// and checks each by its sha256: each app's logo, banner and screenshots, and the GitHub face of each MCP server's
+// maker (the owner its MCP registry name names, fetched once per login). work/images.json keeps each blob beside the address it was copied
 // from; build.ts puts the blobs in the index and keeps the addresses as provenance. A picture pinned at a tag or commit
 // is fetched once; a site's own icon is fetched again after a week, and a face after a month.
 //   node scripts/mirror_images.ts [--jobs 8] [app id or login...]
@@ -60,18 +60,17 @@ async function mirror(address: string): Promise<Omit<Mirrored, "at">> {
   throw lastError;
 }
 
-/** Every listing's maker login: the sources' crawls, the hand-written listings and the MCP servers. */
+/** Every MCP server's maker login. */
 function logins() {
   const found = new Set<string>();
-  const add = (entry: unknown) => {
+  const folder = join(root, "mcps");
+  const entries = existsSync(folder)
+    ? readdirSync(folder).filter((name) => name.endsWith(".json")).map((name) => JSON.parse(readFileSync(join(folder, name), "utf8")))
+    : [];
+  for (const entry of entries) {
     const login = makerLogin(entry);
     if (login) found.add(login);
-  };
-  const crawled = join(root, "work", "crawled");
-  const files = (folder: string) =>
-    existsSync(folder) ? readdirSync(folder).filter((name) => name.endsWith(".json")).map((name) => JSON.parse(readFileSync(join(folder, name), "utf8"))) : [];
-  for (const file of files(crawled)) for (const kind of ["skills", "plugins"]) for (const entry of file[kind] ?? []) add(entry);
-  for (const kind of ["skills", "plugins", "mcps"]) for (const entry of files(join(root, kind))) add(entry);
+  }
   return [...found].sort();
 }
 

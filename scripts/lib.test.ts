@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { entryProblems, mirrorName, skillProblems } from "./lib.ts";
+import { entryProblems, mirrorName } from "./lib.ts";
 
 const good = {
   id: "photocraft", name: "PhotoCraft", description: "Open-source image editor", maker: "storytold",
@@ -48,70 +48,6 @@ test("an engine entry says only how it installs", () => {
   assert.notDeepEqual(engineProblems({ ...claude, install: { route: "npm" } }), []);
 });
 
-import { ignoreProblems } from "./lib.ts";
-
-const node = JSON.parse(readFileSync(new URL("../ignore/node.json", import.meta.url), "utf8"));
-
-test("an ignore template only leaves things out", () => {
-  assert.notDeepEqual(ignoreProblems({ ...node, rules: ["!keep.txt"] }), []);
-  assert.notDeepEqual(ignoreProblems({ ...node, rules: ["a\nb"] }), []);
-  assert.notDeepEqual(ignoreProblems({ ...node, markers: ["../package.json"] }), []);
-  assert.notDeepEqual(ignoreProblems({ ...node, markers: [] }), []);
-  assert.notDeepEqual(ignoreProblems({ ...node, script: "x" }), []);
-});
-
-const skill = JSON.parse(readFileSync(new URL("../skills/mcp-builder.json", import.meta.url), "utf8"));
-
-test("a skill is pinned to a commit in its maker's repository", () => {
-  assert.deepEqual(skillProblems(skill), []);
-  for (const bad of [
-    { ...skill, source: { ...skill.source, commit: "main" } },
-    { ...skill, source: { ...skill.source, path: "../x" } },
-    { ...skill, license: "Proprietary" },
-    { ...skill, extra: true },
-  ]) assert.notDeepEqual(skillProblems(bad), [], JSON.stringify(bad).slice(0, 120));
-});
-
-import { categorize, cut, detectLicense, frontmatter, title } from "./crawl_lib.ts";
-import { dedupe } from "./kinds.ts";
-import { sourceConfigProblems } from "./lib.ts";
-
-test("a source's files are read as the crawl needs them", () => {
-  const meta = frontmatter('---\nname: "UI Designer"\ndescription: >\n  Expert UI\n  designer\nlicense: MIT\n---\n# Body');
-  assert.equal(meta.name, "UI Designer");
-  assert.equal(meta.description, "Expert UI designer");
-  assert.equal(detectLicense("Apache License\nVersion 2.0, January 2004"), "Apache-2.0");
-  assert.equal(detectLicense("MIT License\n\nPermission is hereby granted, free of charge, to any person obtaining a copy"), "MIT");
-  assert.equal(detectLicense("All rights reserved. Proprietary."), null);
-  assert.equal(title("frontend-design"), "Frontend design");
-  assert.equal(title("UI Designer"), "UI Designer");
-  assert.equal(categorize("security-auditing"), "security");
-  assert.equal(categorize("", "Frontend design", "visual interfaces"), "design");
-  assert.equal(categorize("zzz"), "general");
-  assert.equal(cut("a ".repeat(200), 20).length <= 20, true);
-});
-
-test("a source names a public repository and what to read in it", () => {
-  const source = JSON.parse(readFileSync(new URL("../sources/wshobson-agents.json", import.meta.url), "utf8"));
-  assert.deepEqual(sourceConfigProblems(source), []);
-  for (const bad of [
-    { ...source, repo: "not a repo" },
-    { ...source, skills: undefined, plugins: undefined },
-    { ...source, skills: { paths: ["../x"] } },
-    { ...source, templates: { match: "(^|/)agents/" } },
-    { ...source, extra: 1 },
-  ]) assert.notDeepEqual(sourceConfigProblems(bad), [], JSON.stringify(bad).slice(0, 100));
-});
-
-test("the same thing found in two sources is listed once, under the source that comes first", () => {
-  const a = { id: "one-x", source: { repo: "a/a", path: "skills/x" }, digest: "d".repeat(32) };
-  const b = { id: "two-x", source: { repo: "b/b", path: "skills/x" }, digest: "d".repeat(32) };
-  const c = { id: "two-y", source: { repo: "b/b", path: "skills/y" }, digest: "e".repeat(32) };
-  const kept = dedupe([{ entry: b, priority: 20 }, { entry: a, priority: 10 }, { entry: c, priority: 20 }]);
-  assert.deepEqual(kept.map((entry) => entry.id), ["one-x", "two-y"]);
-  assert.deepEqual(kept[0].also, [{ repo: "b/b", path: "skills/x" }]);
-});
-
 import { mcpProblems } from "./lib.ts";
 
 test("an MCP server is reached at an address, run from a package, or both", () => {
@@ -134,24 +70,18 @@ test("an MCP server is reached at an address, run from a package, or both", () =
 
 import { BLOBS_ORIGIN, makerLogin } from "./lib.ts";
 
-test("what the blob steps add to the index is a blob on the registry, named by its checksum", () => {
+test("what the blob step adds to the index is a blob on the registry, named by its checksum", () => {
   const hash = "b".repeat(64);
   const blob = { url: `${BLOBS_ORIGIN}${hash}`, sha256: hash, size: 1024 };
-  assert.deepEqual(skillProblems({ ...skill, bundle: blob, avatar: blob.url }), []);
-  for (const bad of [
-    { ...skill, bundle: { ...blob, url: "https://example.com/x.tar.gz" } },
-    { ...skill, bundle: { ...blob, sha256: "c".repeat(64) } },
-    { ...skill, bundle: { ...blob, size: 0 } },
-    { ...skill, bundle: { ...blob, type: "application/gzip" } },
-    { ...skill, avatar: "https://github.com/anthropics.png" },
-  ]) assert.notDeepEqual(skillProblems(bad), [], JSON.stringify(bad).slice(0, 120));
-  assert.notDeepEqual(mcpProblems({ id: "x-y", name: "X", description: "X", maker: "x", category: "general", remote: { url: "https://x.example/mcp" }, bundle: blob }), []);
+  const server = { id: "x-y", name: "X", description: "X", maker: "x", category: "general", remote: { url: "https://x.example/mcp" } };
+  assert.deepEqual(mcpProblems({ ...server, avatar: blob.url }), []);
+  assert.notDeepEqual(mcpProblems({ ...server, avatar: "https://github.com/anthropics.png" }), []);
+  assert.notDeepEqual(mcpProblems({ ...server, bundle: blob }), []);
   const mirrored = { ...good, logo: blob.url, logo_source: good.logo, screenshots: [blob.url], screenshots_source: [`https://raw.githubusercontent.com/${good.upstream}/v1/shot.png`] };
   assert.deepEqual(entryProblems(mirrored), []);
   assert.notDeepEqual(entryProblems({ ...mirrored, logo_source: "https://example.com/icon.png" }), []);
   assert.notDeepEqual(entryProblems({ ...mirrored, logo: "https://example.com/icon.png" }), []);
   assert.notDeepEqual(entryProblems({ ...mirrored, screenshots: ["https://example.com/shot.png"] }), []);
-  assert.equal(makerLogin(skill), "anthropics");
   assert.equal(makerLogin({ registry: { name: "io.github.ChromeDevTools/chrome-devtools-mcp" } }), "chromedevtools");
   assert.equal(makerLogin({ registry: { name: "com.example/mcp" } }), null);
 });
@@ -165,34 +95,4 @@ test("an MCP package starts with the arguments its maker listed, or is passed ov
   assert.equal(argsOf({ packageArguments: [{ type: "positional", isRequired: true }] }), null);
   assert.equal(argsOf({ packageArguments: [{ type: "named", name: "--root", value: "{folder}" }] }), null);
   assert.equal(argsOf({ runtimeArguments: [{ type: "named", name: "--node-options", value: "x" }] }), null);
-});
-
-test("a tool is pinned to its maker's release, a build per platform", async () => {
-  const { toolProblems } = await import("./lib.ts");
-  const tool = {
-    id: "gh", name: "GitHub CLI", maker: "GitHub", source: "https://github.com/cli/cli", license: "MIT", version: "2.106.0",
-    platforms: {
-      "macos-aarch64": {
-        url: "https://github.com/cli/cli/releases/download/v2.106.0/gh_2.106.0_macOS_arm64.zip",
-        sha256: "a".repeat(64), size: 14183624, bin: "gh_2.106.0_macOS_arm64/bin/gh",
-      },
-      "windows-x86_64": {
-        url: "https://github.com/cli/cli/releases/download/v2.106.0/gh_2.106.0_windows_amd64.zip",
-        sha256: "b".repeat(64), size: 15265298, bin: "bin/gh.exe",
-      },
-    },
-  };
-  assert.deepEqual(toolProblems(tool), []);
-  const build = tool.platforms["macos-aarch64"];
-  for (const bad of [
-    { ...tool, source: "https://example.com/cli" },
-    { ...tool, license: "Proprietary" },
-    { ...tool, platforms: {} },
-    { ...tool, platforms: { "plan9-x86_64": build } },
-    { ...tool, platforms: { "macos-aarch64": { ...build, url: "https://github.com/someone/else/releases/download/v1/gh.zip" } } },
-    { ...tool, platforms: { "macos-aarch64": { ...build, sha256: "ABC" } } },
-    { ...tool, platforms: { "macos-aarch64": { ...build, bin: "../gh" } } },
-    { ...tool, platforms: { "windows-x86_64": { ...build, url: tool.platforms["windows-x86_64"].url, bin: "bin/gh" } } },
-    { ...tool, install: "curl | sh" },
-  ]) assert.notDeepEqual(toolProblems(bad), [], JSON.stringify(bad).slice(0, 120));
 });

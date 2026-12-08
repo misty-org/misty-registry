@@ -4,8 +4,11 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 export const PINS = new URL("../pins.json", import.meta.url);
 export const SCHEMA = 2;
-/** The index's own shape: the root holds only checksummed pointers, to its sections and to each listing's shards. */
-export const INDEX_SCHEMA = 3;
+/**
+ * The index's own shape: the root holds only checksummed pointers, to its sections (categories, picks, apps and
+ * engines) and to each listing's shards (MCP servers).
+ */
+export const INDEX_SCHEMA = 4;
 
 export const readPins = (): { schema: number; apps: any[] } => JSON.parse(readFileSync(PINS, "utf8"));
 export const pinnedApps = () => readPins().apps ?? [];

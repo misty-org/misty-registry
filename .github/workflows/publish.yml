@@ -38,21 +38,16 @@ jobs:
       - run: npm run check
       - name: Upload the scripts the registry names
         run: node scripts/ship_files.ts
-      - name: Read the sources for plugins and skills
-        run: node scripts/crawl.ts --jobs 8
       - name: Restore what the last run made of the blobs
         uses: actions/cache/restore@v6
         with:
           path: |
-            work/bundles.json
             work/images.json
           key: registry-blobs-${{ github.run_id }}
           restore-keys: registry-blobs-
       - name: Start from what the bucket kept when the cache has nothing
         run: node scripts/blob_state.ts restore
-      - name: Bundle each plugin and skill at its commit
-        run: node scripts/bundle.ts --jobs 8
-      - name: Copy the apps' pictures and the makers' faces
+      - name: Copy the apps' pictures and the MCP servers' makers' faces
         run: node scripts/mirror_images.ts --jobs 8
       - name: Upload the blobs that aren't hosted yet
         run: node scripts/ship_blobs.ts
@@ -60,7 +55,6 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: |
-            work/bundles.json
             work/images.json
           key: registry-blobs-${{ github.run_id }}
       - name: Keep what this run made of the blobs on the bucket too

@@ -4,7 +4,7 @@ import { built } from "./build.ts";
 import { withIntegrations } from "./files.ts";
 import { pinnedApps } from "./index.ts";
 import { CATEGORY_IDS, MOST_ROOT_BYTES, MOST_SHARD_BYTES, PICKS } from "./kinds.ts";
-import { briefProblems, engineProblems, entryProblems, mcpProblems, ignoreProblems, pluginProblems, policyProblems, skillProblems, sourceConfigProblems, toolProblems } from "./lib.ts";
+import { briefProblems, engineProblems, entryProblems, mcpProblems, policyProblems } from "./lib.ts";
 
 const root = new URL("../", import.meta.url);
 const current = await withIntegrations(pinnedApps());
@@ -68,61 +68,27 @@ for (const pick of PICKS) {
   if (!pick.apps.length) problems.push(`picks/${pick.id}: names no apps`);
   for (const id of pick.apps) if (!described.includes(id)) problems.push(`picks/${pick.id}: ${id} is not described in apps/`);
 }
+let engineCount = 0;
 for (const name of readdirSync(new URL("engines/", root)).filter((file) => file.endsWith(".json"))) {
+  engineCount += 1;
   const entry = JSON.parse(readFileSync(new URL(`engines/${name}`, root), "utf8"));
   problems.push(...engineProblems(entry));
   if (`${entry.id}.json` !== name) problems.push(`engines/${name}: its file is named after its id`);
 }
-const toolIds = new Set();
-for (const name of readdirSync(new URL("tools/", root)).filter((file) => file.endsWith(".json"))) {
-  const entry = JSON.parse(readFileSync(new URL(`tools/${name}`, root), "utf8"));
-  problems.push(...toolProblems(entry));
-  if (`${entry.id}.json` !== name) problems.push(`tools/${name}: its file is named after its id`);
-  if (toolIds.has(entry.id)) problems.push(`tools/${entry.id}: listed twice`);
-  toolIds.add(entry.id);
-}
-const ignoreIds = new Set();
-for (const name of readdirSync(new URL("ignore/", root)).filter((file) => file.endsWith(".json"))) {
-  const entry = JSON.parse(readFileSync(new URL(`ignore/${name}`, root), "utf8"));
-  problems.push(...ignoreProblems(entry));
-  if (`${entry.id}.json` !== name) problems.push(`ignore/${name}: its file is named after its id`);
-  if (ignoreIds.has(entry.id)) problems.push(`ignore/${entry.id}: listed twice`);
-  ignoreIds.add(entry.id);
-}
-const kinds: [string, (entry: any) => string[]][] = [
-  ["plugins", pluginProblems],
-  ["skills", skillProblems],
-  ["mcps", mcpProblems],
-];
+const kinds: [string, (entry: any) => string[]][] = [["mcps", mcpProblems]];
 const counts = {};
-const where = new Map();
 const list = (folder) => readdirSync(new URL(`${folder}/`, root)).filter((file) => file.endsWith(".json"));
 const json = (path) => JSON.parse(readFileSync(new URL(path, root), "utf8"));
 for (const [folder, check] of kinds) {
   const ids = new Set();
-  const take = (entry, label) => {
-    if (ids.has(entry.id)) problems.push(`${label}: ${entry.id} is listed twice`);
-    ids.add(entry.id);
-    if (!entry.source) return;
-    const from = `${entry.source.repo}/${entry.source.path}`;
-    if (where.has(from)) problems.push(`${label}: ${from} is already listed as ${where.get(from)}`);
-    where.set(from, `${folder}/${entry.id}`);
-  };
   for (const name of list(folder)) {
     const entry = json(`${folder}/${name}`);
     problems.push(...check(entry));
     if (`${entry.id}.json` !== name) problems.push(`${folder}/${name}: its file is named after its id`);
-    take(entry, `${folder}/${name}`);
+    if (ids.has(entry.id)) problems.push(`${folder}/${name}: ${entry.id} is listed twice`);
+    ids.add(entry.id);
   }
-  counts[folder] = { hand: ids.size, ids };
-}
-// Sources: each names a repository the crawl reads at publish time, its entries pinned to the commit it read.
-const sourceIds = new Set();
-for (const name of list("sources")) {
-  const source = json(`sources/${name}`);
-  problems.push(...sourceConfigProblems(source));
-  if (`${source.id}.json` !== name) problems.push(`sources/${name}: its file is named after its id`);
-  sourceIds.add(source.id);
+  counts[folder] = ids.size;
 }
 // The index builds, and no part of it has grown past what is read whole: a part that has is split further.
 const index = built({ apps: pins.apps });
@@ -130,20 +96,18 @@ if (Buffer.byteLength(JSON.stringify(index.root)) > MOST_ROOT_BYTES) problems.pu
 for (const [path, text] of Object.entries(index.shards)) {
   if (Buffer.byteLength(text) > MOST_SHARD_BYTES) problems.push(`${path}: a shard is past its size; split the listing`);
 }
-// What the index adds from the blob steps (bundles, faces, mirrored pictures) is checked as it is published.
+// What the index adds from the blob step (faces, mirrored pictures) is checked as it is published.
 const shard = (pointer: any) => JSON.parse(index.shards[pointer.path]);
 for (const app of shard(index.root.sections.apps).data) {
   if (app.logo_source !== undefined || app.banner_source !== undefined || app.screenshots_source !== undefined) problems.push(...entryProblems(app));
 }
 for (const [kind, check] of kinds) {
   for (const pointer of Object.values((index.root.listings as any)[kind].categories)) {
-    for (const item of shard(pointer).items) if (item.bundle !== undefined || item.avatar !== undefined) problems.push(...check(item));
+    for (const item of shard(pointer).items) if (item.avatar !== undefined) problems.push(...check(item));
   }
 }
 if (problems.length) {
   console.error(problems.join("\n"));
   process.exit(1);
 }
-console.log(
-  `index.min.json: ${seen.size} app(s), ${counts.plugins.ids.size} plugin(s), ${counts.skills.ids.size} skill(s) and ${counts.mcps.ids.size} MCP server(s) by hand, and ${sourceIds.size} source(s), ${toolIds.size} tool(s), ${ignoreIds.size} ignore template(s) valid.`,
-);
+console.log(`index.min.json: ${seen.size} app(s), ${engineCount} engine(s) and ${counts.mcps} MCP server(s) valid.`);
